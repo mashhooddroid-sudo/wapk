@@ -72,15 +72,23 @@ const NAMES = {
   95: "Isolated thunderstorm", 96: "Scattered thunderstorms", 97: "Thunderstorms", 99: "Heavy thunderstorms",
 };
 
+// The forecast build asks Open-Meteo for air quality over a whole grid just before this runs, from the same
+// GitHub runner, so Open-Meteo's per-minute limit can answer 429 here. Wait it out (a minute or more) instead
+// of giving up after a few seconds, which used to leave the site with no outlook at all.
 async function getJson(url) {
+  const host = new URL(url).host;
   for (let attempt = 1; ; attempt += 1) {
+    let waitMs = 5000 * attempt;
     try {
       const response = await fetch(url, { headers: { "User-Agent": "WAPK-Weather-Alert-PK/1.0 (+https://wapk.pages.dev)" }, signal: AbortSignal.timeout(60_000) });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      if (response.ok) return await response.json();
+      const detail = (await response.text().catch(() => "")).slice(0, 200);
+      if (response.status === 429) waitMs = Math.max(Number(response.headers.get("retry-after")) * 1000 || 0, 65_000);
+      throw new Error(`HTTP ${response.status} ${detail}`.trim());
     } catch (error) {
-      if (attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
+      console.error(`${host} attempt ${attempt} failed: ${error instanceof Error ? error.message : error}`);
+      if (attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
   }
 }

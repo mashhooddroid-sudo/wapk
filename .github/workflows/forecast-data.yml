@@ -78,6 +78,16 @@ jobs:
           npm ci --prefix pipeline/outlook --no-audit --no-fund
           node pipeline/outlook/build_outlook.mjs forecast-out
 
+      # Every Pages deploy replaces the whole site, so an outlook that failed to build would delete the live one.
+      # Keep the previous outlook instead (it says when it was written) and flag the run.
+      - name: Keep the previous outlook if this one failed
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          if [ -s forecast-out/outlook.json ]; then exit 0; fi
+          echo "::warning title=Outlook not rebuilt::build_outlook.mjs wrote no outlook.json; republishing the live one"
+          curl -fsS --retry 3 --max-time 30 -o forecast-out/outlook.json "https://${{ inputs.target == 'preview' && 'preview.' || '' }}wapk-forecast.pages.dev/outlook.json" \
+            || { rm -f forecast-out/outlook.json; echo "::warning title=No outlook::there was no live outlook to keep either"; }
+
       - name: Publish to Cloudflare Pages
         if: steps.build.outputs.changed == 'true'
         env:
