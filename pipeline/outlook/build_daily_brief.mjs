@@ -1,7 +1,12 @@
-// WAPK daily brief: the next 24 hours for about 70 cities, as one short message per city in English and Urdu,
-// with practical advice (hydrate in the heat, avoid early travel in dense fog, oranges in the winter sun...).
+// WAPK daily brief: two short messages a day for 67 cities, in English and Urdu, with practical advice
+// (hydrate in the heat, avoid early travel in dense fog, oranges in the winter sun...).
+//   9 AM   --slot=morning  today and tonight
+//   6:30 PM --slot=evening  tonight and tomorrow (with tomorrow morning's fog, for planning a trip)
 //
-//   node build_daily_brief.mjs <out-dir> [--ai] [--send] [--only=lahore,mailsi]
+//   node build_daily_brief.mjs <out-dir> --slot=morning|evening [--send-at=HH:MM] [--ai] [--send] [--only=lahore,mailsi]
+//
+// --send-at waits until that Pakistan time before sending (GitHub's schedule often starts a few minutes early
+// or late); if it is already past, it sends straight away.
 //
 // The rules below decide every fact and every piece of advice, from the same ECMWF data and the same weather
 // rules as the site and the app (weather-logic.js). The messages are written from templates, so they always
@@ -22,6 +27,9 @@ const outDir = args.find((arg) => !arg.startsWith("--")) || ".";
 const useAi = args.includes("--ai");
 const send = args.includes("--send");
 const only = (args.find((arg) => arg.startsWith("--only="))?.slice(7) || "").split(",").filter(Boolean);
+const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) || null;
+const slotArg = option("slot");
+const sendAt = option("send-at");
 const TIMEZONE = "Asia/Karachi";
 const CF_MODEL = process.env.BRIEF_AI_MODEL || "@cf/openai/gpt-oss-120b";
 
@@ -111,60 +119,78 @@ async function fetchForecasts(cities) {
   });
 }
 
-// ── The facts: 24 hours from the current hour ────────────────────────────────
+// ── The facts: 24 hours from the slot's start ────────────────────────────────
+// Two briefs a day. "morning" (sent 9 AM) covers today 09:00 to tomorrow 09:00: today's weather and tonight.
+// "evening" (sent 6:30 PM) covers today 18:00 to tomorrow 18:00: tonight and tomorrow, including tomorrow
+// morning's fog, so people can plan an early trip.
 const max = (values) => (values.length ? Math.max(...values) : null);
 const min = (values) => (values.length ? Math.min(...values) : null);
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 const finite = (values) => values.filter((value) => Number.isFinite(value));
-const PARTS = [["night", 0, 6], ["morning", 6, 12], ["afternoon", 12, 18], ["evening", 18, 24]];
+const isFog = (code) => code >= 45 && code <= 48;
+const SLOT_START = { morning: "09:00", evening: "18:00" };
 
-function localHourKey(date = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+function localNow(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .formatToParts(date).map((part) => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:00`;
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+const nextDate = (date) => new Date(Date.parse(`${date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+// When an hour falls, in the words a person would use at that slot's send time.
+function whenLabel(h, today) {
+  if (h.date === today) return h.hour < 12 ? "thisMorning" : h.hour < 18 ? "thisAfternoon" : "thisEvening";
+  return h.hour < 6 ? "lateNight" : h.hour < 12 ? "tomorrowMorning" : h.hour < 18 ? "tomorrowAfternoon" : "tomorrowEvening";
 }
 
-function facts(payload, nowKey) {
+function facts(payload, slot, today) {
   const { hourly } = payload;
   const wapk = logic.classifyForecast(payload, 0);
-  const start = Math.max(0, hourly.time.findIndex((time) => time >= nowKey));
+  const tomorrow = nextDate(today);
+  const startKey = `${today}T${SLOT_START[slot]}`;
+  const start = Math.max(0, hourly.time.findIndex((time) => time >= startKey));
   const window = hourly.time.slice(start, start + 24).map((time, offset) => {
     const i = start + offset;
     return {
-      time, hour: Number(time.slice(11, 13)), code: wapk.hours[i]?.code ?? hourly.weather_code[i], hail: Boolean(wapk.hours[i]?.hail),
+      date: time.slice(0, 10), hour: Number(time.slice(11, 13)), code: wapk.hours[i]?.code ?? hourly.weather_code[i], hail: Boolean(wapk.hours[i]?.hail),
       temp: hourly.temperature_2m[i], feels: hourly.apparent_temperature?.[i], mm: hourly.precipitation[i] || 0,
       cloud: hourly.cloud_cover[i], gust: hourly.wind_gusts_10m[i], uv: hourly.uv_index?.[i], pm: hourly.pm2_5?.[i],
     };
   });
-  const day = window.filter((h) => h.hour >= 9 && h.hour < 18);
-  const night = window.filter((h) => h.hour >= 18 || h.hour < 7);
-  const temp = window[0]?.temp;
-  const month = Number(nowKey.slice(5, 7));
+  const dayDate = slot === "morning" ? today : tomorrow;
+  const day = window.filter((h) => h.date === dayDate && h.hour >= 9 && h.hour < 18);
+  const night = window.filter((h) => (h.date === today && h.hour >= 18) || (h.date === tomorrow && h.hour < 7));
   const elevation = payload.elevation ?? 0;
 
   let rain = 0, sleet = 0, snow = 0;
-  const wetParts = new Set();
+  const wet = [];
   for (const h of window) {
     if (h.mm < 0.1) continue;
     if (h.temp < 0.5) snow += h.mm; else if (h.temp <= 3) sleet += h.mm; else rain += h.mm;
-    if (h.mm >= 0.3) wetParts.add(PARTS.find(([, from, to]) => h.hour >= from && h.hour < to)[0]);
+    const label = whenLabel(h, today);
+    if (h.mm >= 0.3 && !wet.includes(label)) wet.push(label);
   }
-  // Fog: hours of fog (45-48) or dense fog (46+) in the night and morning; it lifts after the last such hour.
-  const fogHours = window.filter((h) => h.hour <= 12 && h.code >= 45 && h.code <= 48);
-  const denseHours = fogHours.filter((h) => h.code >= 46);
-  const lastFog = fogHours.length ? Math.max(...fogHours.map((h) => h.hour)) : null;
+
+  // Fog. At 9 AM: fog still about now, else fog coming late tonight / tomorrow morning. At 6:30 PM: tomorrow
+  // morning's fog. It lifts after the last fog hour (noon at the latest).
+  const fogNow = slot === "morning" ? window.filter((h) => h.date === today && h.hour <= 12 && isFog(h.code)) : [];
+  const fogLater = window.filter((h) => h.date === tomorrow && h.hour <= 12 && isFog(h.code));
+  const lifts = (hours) => Math.min(12, Math.max(...hours.map((h) => h.hour)) + 1);
+  let fog = null;
+  if (fogNow.length >= 1) fog = { when: "now", dense: fogNow.some((h) => h.code >= 46), until: lifts(fogNow) };
+  else if (fogLater.length >= 2) fog = { when: "later", dense: fogLater.filter((h) => h.code >= 46).length >= 2, until: lifts(fogLater) };
 
   return {
-    elevation, month, now: round(temp),
+    slot, elevation, month: Number(today.slice(5, 7)),
     high: round(max(finite(day.map((h) => h.temp))) ?? max(finite(window.map((h) => h.temp)))),
     low: round(min(finite(night.map((h) => h.temp))) ?? min(finite(window.map((h) => h.temp)))),
     feels: round(max(finite(day.map((h) => h.feels)))),
     dayCloud: round(mean(finite(day.map((h) => h.cloud)))),
     rainMm: round(rain, rain < 10 ? 1 : 0), sleetMm: round(sleet, 1), snowCm: round(snow, 0),
-    wet: PARTS.map(([part]) => part).filter((part) => wetParts.has(part)),
+    wet,
     stormHours: window.filter((h) => h.code >= 95).length,
     hail: window.some((h) => h.hail && h.mm >= 0.1),
-    fogHours: fogHours.length, denseFogHours: denseHours.length, fogUntil: lastFog === null ? null : Math.min(12, lastFog + 1),
+    fog,
     gust: round(max(finite(window.map((h) => h.gust)))),
     uv: round(max(finite(day.map((h) => h.uv)))),
     pm: round(max(finite(window.filter((h) => h.hour <= 11 || h.hour >= 18).map((h) => h.pm)))),
@@ -182,8 +208,7 @@ function situations(f) {
   else if (f.rainMm >= 2 && !hazards.includes("storm")) hazards.push("rain");
   if (f.snowCm >= 1) hazards.push("snow");
   else if (f.sleetMm >= 1) hazards.push("sleet");
-  if (f.denseFogHours >= 2) hazards.push("denseFog");
-  else if (f.fogHours >= 2) hazards.push("fog");
+  if (f.fog) hazards.push(f.fog.dense ? "denseFog" : "fog");
   if (f.gust >= 50) hazards.push("wind");
   if (f.feels >= 45) hazards.push("extremeHeat");
   else if (f.feels >= 40) hazards.push("heat");
@@ -205,14 +230,23 @@ function situations(f) {
 }
 
 // ── The words ────────────────────────────────────────────────────────────────
-const PART_EN = { night: "night", morning: "morning", afternoon: "afternoon", evening: "evening" };
-const PART_UR = { night: "رات", morning: "صبح", afternoon: "دوپہر", evening: "شام" };
+const WHEN_EN = {
+  thisMorning: "this morning", thisAfternoon: "this afternoon", thisEvening: "this evening", lateNight: "late tonight",
+  tomorrowMorning: "tomorrow morning", tomorrowAfternoon: "tomorrow afternoon", tomorrowEvening: "tomorrow evening",
+};
+const WHEN_UR = {
+  thisMorning: "آج صبح", thisAfternoon: "آج دوپہر", thisEvening: "آج شام", lateNight: "رات گئے",
+  tomorrowMorning: "کل صبح", tomorrowAfternoon: "کل دوپہر", tomorrowEvening: "کل شام",
+};
 const joinEn = (list) => (list.length <= 1 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`);
 const joinUr = (list) => (list.length <= 1 ? list.join("") : `${list.slice(0, -1).join("، ")} اور ${list.at(-1)}`);
-const partsEn = (f) => (f.wet.length ? `in the ${joinEn(f.wet.map((p) => PART_EN[p]))}` : "at times");
-const partsUr = (f) => (f.wet.length ? `${joinUr(f.wet.map((p) => PART_UR[p]))} کے وقت` : "وقفے وقفے سے");
+const partsEn = (f) => (f.wet.length ? joinEn(f.wet.map((w) => WHEN_EN[w])) : "at times");
+const partsUr = (f) => (f.wet.length ? joinUr(f.wet.map((w) => WHEN_UR[w])) : "وقفے وقفے سے");
+const evening = (f) => f.slot === "evening";
 const hourEn = (h) => (h === 12 ? "noon" : `${h} AM`);
 const hourUr = (h) => (h === 12 ? "دوپہر 12 بجے" : `صبح ${h} بجے`);
+// After "کل صبح" (tomorrow morning) the hour goes without a second "صبح".
+const hourUrBare = (h) => `${h} بجے`;
 
 function sky(f) {
   if (f.dayCloud === null) return ["", ""];
@@ -233,8 +267,8 @@ const HAZARD = {
     `Thunderstorms likely ${partsEn(f)}${f.hail ? ", with a chance of hail" : ""}. Stay indoors during lightning and keep away from trees and poles. ⛈️`,
     `${partsUr(f)} گرج چمک کے ساتھ بارش کا امکان${f.hail ? "، ژالہ باری بھی ہو سکتی ہے" : ""}۔ آسمانی بجلی کے دوران گھر کے اندر رہیں اور درختوں اور کھمبوں سے دور رہیں۔ ⛈️`],
   heavyRain: (f) => [
-    `Heavy rain expected, about ${f.rainMm} mm. Avoid low-lying roads and underpasses. 🌧️`,
-    `موسلا دھار بارش متوقع ہے، تقریباً ${f.rainMm} ملی میٹر۔ نشیبی سڑکوں اور انڈر پاسز سے گریز کریں۔ 🌧️`],
+    `Heavy rain expected ${partsEn(f)}, about ${f.rainMm} mm. Avoid low-lying roads and underpasses. 🌧️`,
+    `${partsUr(f)} موسلا دھار بارش متوقع ہے، تقریباً ${f.rainMm} ملی میٹر۔ نشیبی سڑکوں اور انڈر پاسز سے گریز کریں۔ 🌧️`],
   rain: (f) => [
     `Rain expected ${partsEn(f)}, about ${f.rainMm} mm. Keep an umbrella handy. ☔`,
     `${partsUr(f)} بارش متوقع ہے، تقریباً ${f.rainMm} ملی میٹر۔ چھتری ساتھ رکھیں۔ ☔`],
@@ -244,21 +278,40 @@ const HAZARD = {
   sleet: () => [
     "Sleet (rain mixed with snow) expected. Drive carefully on hill roads. 🌨️",
     "برف آمیز بارش متوقع ہے۔ پہاڑی سڑکوں پر احتیاط سے گاڑی چلائیں۔ 🌨️"],
-  denseFog: (f) => [
-    `Dense fog until about ${hourEn(f.fogUntil)}. Avoid motorway travel early in the morning; if you must drive, use fog lights and keep your distance. 🌫️`,
-    `تقریباً ${hourUr(f.fogUntil)} تک گہری دھند۔ صبح سویرے موٹروے پر سفر سے گریز کریں، ضروری ہو تو فوگ لائٹس استعمال کریں اور فاصلہ رکھیں۔ 🌫️`],
-  fog: (f) => [
-    `Fog until about ${hourEn(f.fogUntil)}. Drive slowly with headlights on. 🌫️`,
-    `تقریباً ${hourUr(f.fogUntil)} تک دھند۔ ہیڈ لائٹس جلا کر آہستہ گاڑی چلائیں۔ 🌫️`],
+  // Fog "now" (9 AM brief, fog still about), or "later": late tonight and tomorrow morning.
+  denseFog: (f) => {
+    const until = f.fog.until;
+    if (f.fog.when === "now") return [
+      `Dense fog until about ${hourEn(until)}. Drive slowly with fog lights on and keep your distance; delay motorway travel if you can. 🌫️`,
+      `تقریباً ${hourUr(until)} تک گہری دھند۔ فوگ لائٹس جلا کر آہستہ چلیں اور فاصلہ رکھیں، ہو سکے تو موٹروے کا سفر مؤخر کریں۔ 🌫️`];
+    if (evening(f)) return [
+      `Dense fog tomorrow morning until about ${hourEn(until)}. Plan motorway travel for after the fog lifts; if you must leave early, use fog lights and keep your distance. 🌫️`,
+      `کل صبح تقریباً ${hourUrBare(until)} تک گہری دھند۔ موٹروے کا سفر دھند چھٹنے کے بعد رکھیں، صبح جلدی نکلنا ضروری ہو تو فوگ لائٹس استعمال کریں اور فاصلہ رکھیں۔ 🌫️`];
+    return [
+      `Dense fog likely late tonight and tomorrow morning, until about ${hourEn(until)}. Avoid early motorway travel. 🌫️`,
+      `رات گئے اور کل صبح تقریباً ${hourUrBare(until)} تک گہری دھند کا امکان۔ صبح سویرے موٹروے پر سفر سے گریز کریں۔ 🌫️`];
+  },
+  fog: (f) => {
+    const until = f.fog.until;
+    if (f.fog.when === "now") return [
+      `Fog until about ${hourEn(until)}. Drive slowly with headlights on. 🌫️`,
+      `تقریباً ${hourUr(until)} تک دھند۔ ہیڈ لائٹس جلا کر آہستہ گاڑی چلائیں۔ 🌫️`];
+    if (evening(f)) return [
+      `Fog tomorrow morning until about ${hourEn(until)}. Leave a little later, or drive slowly with headlights on. 🌫️`,
+      `کل صبح تقریباً ${hourUrBare(until)} تک دھند۔ ذرا دیر سے نکلیں، یا ہیڈ لائٹس جلا کر آہستہ گاڑی چلائیں۔ 🌫️`];
+    return [
+      `Fog likely late tonight and tomorrow morning, until about ${hourEn(until)}. Drive slowly with headlights on. 🌫️`,
+      `رات گئے اور کل صبح تقریباً ${hourUrBare(until)} تک دھند کا امکان۔ ہیڈ لائٹس جلا کر آہستہ گاڑی چلائیں۔ 🌫️`];
+  },
   wind: (f) => [
     `Strong winds, gusts up to ${f.gust} km/h. Secure loose objects and stay away from weak walls and billboards. 💨`,
     `تیز ہوائیں، جھکڑ ${f.gust} کلومیٹر فی گھنٹہ تک۔ ڈھیلی اشیاء محفوظ کریں اور کمزور دیواروں اور بل بورڈز سے دور رہیں۔ 💨`],
   extremeHeat: (f) => [
-    `Extreme heat: feels like ${f.feels}°C. Stay indoors from 12 to 4 PM, drink plenty of water and check on the elderly. 🥵`,
-    `شدید گرمی: درجہ حرارت ${f.feels}°C محسوس ہوگا۔ دوپہر 12 سے 4 بجے تک گھر کے اندر رہیں، زیادہ پانی پئیں اور بزرگوں کا خیال رکھیں۔ 🥵`],
+    `Extreme heat${evening(f) ? " tomorrow" : ""}: feels like ${f.feels}°C. Stay indoors from 12 to 4 PM, drink plenty of water and check on the elderly. 🥵`,
+    `${evening(f) ? "کل " : ""}شدید گرمی: درجہ حرارت ${f.feels}°C محسوس ہوگا۔ دوپہر 12 سے 4 بجے تک گھر کے اندر رہیں، زیادہ پانی پئیں اور بزرگوں کا خیال رکھیں۔ 🥵`],
   heat: (f) => [
-    `Hot day, feels like ${f.feels}°C. Keep yourself hydrated and avoid the midday sun. 💧`,
-    `گرم دن، درجہ حرارت ${f.feels}°C محسوس ہوگا۔ پانی زیادہ پئیں اور دوپہر کی دھوپ سے بچیں۔ 💧`],
+    `Hot day${evening(f) ? " tomorrow" : ""}, feels like ${f.feels}°C. Keep yourself hydrated and avoid the midday sun. 💧`,
+    `${evening(f) ? "کل " : ""}گرم دن، درجہ حرارت ${f.feels}°C محسوس ہوگا۔ پانی زیادہ پئیں اور دوپہر کی دھوپ سے بچیں۔ 💧`],
   smog: (f) => [
     `Heavy smog (PM2.5 about ${f.pm}). Wear a mask outdoors and keep windows closed in the morning and evening. 😷`,
     `شدید اسموگ (PM2.5 تقریباً ${f.pm})۔ باہر ماسک پہنیں اور صبح شام کھڑکیاں بند رکھیں۔ 😷`],
@@ -267,38 +320,73 @@ const HAZARD = {
     `آج رات ${f.low}°C کے ساتھ کہرا پڑنے کا امکان ہے۔ پودوں کو بچائیں اور خود کو گرم رکھیں۔ 🥶`],
 };
 
-// Everyday tips; several wordings each, picked by date and city so the same city doesn't get the same line daily.
+// Everyday tips, worded for the slot they are sent in; several wordings each, picked by date and city so the
+// same city doesn't get the same line every day.
 const TIP = {
-  winterSun: [
-    ["Enjoy the winter sunshine: a perfect afternoon for oranges in the sun. 🍊", "سردیوں کی دھوپ کا مزہ لیں، دوپہر میں دھوپ میں بیٹھ کر کینو کھانے کا بہترین وقت۔ 🍊"],
-    ["Lovely sunny afternoon, have your chai out in the sun. ☕", "خوبصورت دھوپ والی دوپہر، چائے دھوپ میں بیٹھ کر پئیں۔ ☕"],
-    ["Great weather for a walk in the afternoon sun. ☀️", "دوپہر کی دھوپ میں سیر کے لیے بہترین موسم۔ ☀️"],
-  ],
-  pleasant: [
-    ["A pleasant day, good for outdoor plans. 🌤️", "خوشگوار دن، باہر کے پروگرام کے لیے موزوں۔ 🌤️"],
-    ["Lovely weather today, enjoy it outdoors. 🌿", "آج موسم خوشگوار ہے، باہر نکل کر لطف اٹھائیں۔ 🌿"],
-  ],
-  warm: [["Warm day: drink water regularly. 💧", "گرم دن، باقاعدگی سے پانی پیتے رہیں۔ 💧"]],
-  coldDay: [["Cold day: dress in warm layers. 🧥", "سرد دن، گرم کپڑوں کی تہیں پہنیں۔ 🧥"]],
-  coldNight: [
-    ["Keep a warm shawl or jacket for the evening. 🧣", "شام کے لیے گرم شال یا جیکٹ ساتھ رکھیں۔ 🧣"],
-    ["Chilly evening ahead, a cup of hot soup or chai will help. 🍵", "شام ٹھنڈی ہوگی، گرم سوپ یا چائے کا کپ مزہ دے گا۔ 🍵"],
-  ],
-  strongSun: [["Strong sun at midday: use a cap or an umbrella. 🧢", "دوپہر میں تیز دھوپ، ٹوپی یا چھتری استعمال کریں۔ 🧢"]],
+  winterSun: {
+    morning: [
+      ["Enjoy the winter sunshine: a perfect afternoon for oranges in the sun. 🍊", "سردیوں کی دھوپ کا مزہ لیں، دوپہر میں دھوپ میں بیٹھ کر کینو کھانے کا بہترین وقت۔ 🍊"],
+      ["Lovely sunny afternoon, have your chai out in the sun. ☕", "خوبصورت دھوپ والی دوپہر، چائے دھوپ میں بیٹھ کر پئیں۔ ☕"],
+      ["Great weather for a walk in the afternoon sun. ☀️", "دوپہر کی دھوپ میں سیر کے لیے بہترین موسم۔ ☀️"],
+    ],
+    evening: [
+      ["Sunny tomorrow afternoon: perfect for oranges in the sun. 🍊", "کل دوپہر دھوپ ہوگی، دھوپ میں بیٹھ کر کینو کھانے کا بہترین وقت۔ 🍊"],
+      ["Tomorrow's sunshine will be lovely for chai outdoors. ☕", "کل کی دھوپ میں باہر بیٹھ کر چائے کا مزہ لیں۔ ☕"],
+    ],
+  },
+  pleasant: {
+    morning: [
+      ["A pleasant day, good for outdoor plans. 🌤️", "خوشگوار دن، باہر کے پروگرام کے لیے موزوں۔ 🌤️"],
+      ["Lovely weather today, enjoy it outdoors. 🌿", "آج موسم خوشگوار ہے، باہر نکل کر لطف اٹھائیں۔ 🌿"],
+    ],
+    evening: [["Tomorrow looks pleasant, good for outdoor plans. 🌤️", "کل موسم خوشگوار رہے گا، باہر کے پروگرام کے لیے موزوں۔ 🌤️"]],
+  },
+  warm: {
+    morning: [["Warm day: drink water regularly. 💧", "گرم دن، باقاعدگی سے پانی پیتے رہیں۔ 💧"]],
+    evening: [["Warm day tomorrow: drink water regularly. 💧", "کل گرم دن ہوگا، باقاعدگی سے پانی پیتے رہیں۔ 💧"]],
+  },
+  coldDay: {
+    morning: [["Cold day: dress in warm layers. 🧥", "سرد دن، گرم کپڑوں کی تہیں پہنیں۔ 🧥"]],
+    evening: [["Cold day tomorrow: dress in warm layers. 🧥", "کل سرد دن ہوگا، گرم کپڑوں کی تہیں پہنیں۔ 🧥"]],
+  },
+  coldNight: {
+    morning: [
+      ["Keep a warm shawl or jacket for the evening. 🧣", "شام کے لیے گرم شال یا جیکٹ ساتھ رکھیں۔ 🧣"],
+      ["Chilly evening ahead, a cup of hot soup or chai will help. 🍵", "شام ٹھنڈی ہوگی، گرم سوپ یا چائے کا کپ مزہ دے گا۔ 🍵"],
+    ],
+    evening: [
+      // Gas heaters left on in closed rooms kill people every winter: the evening brief says so.
+      ["Cold night: if you use a gas heater, keep a window slightly open and switch it off before sleeping. 🧣", "سرد رات: گیس ہیٹر استعمال کریں تو کھڑکی تھوڑی کھلی رکھیں اور سونے سے پہلے بند کر دیں۔ 🧣"],
+      ["Chilly night: a cup of hot soup or chai will help. 🍵", "ٹھنڈی رات، گرم سوپ یا چائے کا کپ مزہ دے گا۔ 🍵"],
+    ],
+  },
+  strongSun: {
+    morning: [["Strong sun at midday: use a cap or an umbrella. 🧢", "دوپہر میں تیز دھوپ، ٹوپی یا چھتری استعمال کریں۔ 🧢"]],
+    evening: [["Strong sun tomorrow at midday: use a cap or an umbrella. 🧢", "کل دوپہر تیز دھوپ ہوگی، ٹوپی یا چھتری استعمال کریں۔ 🧢"]],
+  },
 };
 
 function templateMessage(city, f, s, seed) {
   const [skyEn, skyUr] = sky(f);
   const [nightEn, nightUr] = nightWord(f.low);
-  const lead = s.hazards.includes("denseFog") || s.hazards.includes("fog") ? ["After the fog, ", "دھند کے بعد "] : ["", ""];
-  const summaryEn = `${lead[0]}${lead[0] ? skyEn.toLowerCase() : skyEn} today, up to ${f.high}°C; ${nightEn} tonight, down to ${f.low}°C.`;
-  const summaryUr = `آج ${lead[1]}${skyUr}، زیادہ سے زیادہ ${f.high}°C؛ رات ${nightUr}، کم سے کم ${f.low}°C۔`;
+  const afterFog = s.hazards.includes("denseFog") || s.hazards.includes("fog");
+  let summaryEn, summaryUr;
+  if (evening(f)) {
+    summaryEn = `${nightEn[0].toUpperCase()}${nightEn.slice(1)} tonight, down to ${f.low}°C; tomorrow ${afterFog ? "after the fog, " : ""}${skyEn.toLowerCase()}, up to ${f.high}°C.`;
+    summaryUr = `آج رات ${nightUr}، کم سے کم ${f.low}°C؛ کل ${afterFog ? "دھند کے بعد " : ""}${skyUr}، زیادہ سے زیادہ ${f.high}°C۔`;
+  } else {
+    const lead = afterFog && f.fog.when === "now";
+    summaryEn = `${lead ? `After the fog, ${skyEn.toLowerCase()}` : skyEn} today, up to ${f.high}°C; ${nightEn} tonight, down to ${f.low}°C.`;
+    summaryUr = `آج ${lead ? "دھند کے بعد " : ""}${skyUr}، زیادہ سے زیادہ ${f.high}°C؛ رات ${nightUr}، کم سے کم ${f.low}°C۔`;
+  }
   const hazardLines = s.hazards.map((key) => HAZARD[key](f));
-  const tipLines = s.tips.map((key, i) => TIP[key][(seed + i) % TIP[key].length]);
+  const tipLines = s.tips.map((key, i) => { const list = TIP[key][f.slot]; return list[(seed + i) % list.length]; });
   const lines = [...hazardLines, [summaryEn, summaryUr], ...tipLines];
   const severe = s.hazards.some((key) => ["storm", "heavyRain", "snow", "denseFog", "wind", "extremeHeat", "smog"].includes(key));
   return {
-    title: { en: `${city.name}: today's weather`, ur: `${city.ur}: آج کا موسم` },
+    title: evening(f)
+      ? { en: `${city.name}: tonight and tomorrow`, ur: `${city.ur}: آج رات اور کل کا موسم` }
+      : { en: `${city.name}: today's weather`, ur: `${city.ur}: آج کا موسم` },
     text: { en: lines.map((pair) => pair[0]).join(" "), ur: lines.map((pair) => pair[1]).join(" ") },
     severity: severe ? "moderate" : "low",
   };
@@ -352,7 +440,8 @@ async function sendToTopic(message) {
       message_ur: message.text.ur,
       severity: message.severity,
       type: "daily_brief",
-      alertId: `brief_${message.id}_${message.date}`,
+      alertId: `brief_${message.id}_${message.date}_${message.slot}`,
+      slot: message.slot,
     }),
     signal: AbortSignal.timeout(30_000),
   });
@@ -366,13 +455,16 @@ export { CITIES, situations, templateMessage, sameNumbers };
 // Runs only when started directly (node build_daily_brief.mjs ...), not when imported by a test.
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const cities = only.length ? CITIES.filter((city) => only.includes(city.id)) : CITIES;
-  const nowKey = localHourKey();
+  const now = localNow();
+  const slot = slotArg || (now.minutes < 14 * 60 ? "morning" : "evening");
+  if (!SLOT_START[slot]) throw new Error(`--slot must be morning or evening, not ${slot}`);
+  const today = now.date;
   const payloads = await fetchForecasts(cities);
   const messages = cities.map((city, index) => {
-    const f = facts(payloads[index], nowKey);
+    const f = facts(payloads[index], slot, today);
     const s = situations(f);
-    const seed = Number(nowKey.slice(8, 10)) + index;
-    return { id: city.id, name: city.name, ur: city.ur, date: nowKey.slice(0, 10), facts: f, ...s, ...templateMessage(city, f, s, seed), writer: "template" };
+    const seed = Number(today.slice(8, 10)) + index;
+    return { id: city.id, name: city.name, ur: city.ur, date: today, slot, facts: f, ...s, ...templateMessage(city, f, s, seed), writer: "template" };
   });
 
   if (useAi) {
@@ -397,9 +489,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   }
 
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, "brief.json"), JSON.stringify({ generatedAt: new Date().toISOString(), from: nowKey, timezone: TIMEZONE, cities: messages }));
+  fs.writeFileSync(path.join(outDir, "brief.json"), JSON.stringify({ generatedAt: new Date().toISOString(), date: today, slot, timezone: TIMEZONE, cities: messages }));
 
   if (send) {
+    if (sendAt) {
+      const [hh, mm] = sendAt.split(":").map(Number);
+      const waitMs = (hh * 60 + mm - localNow().minutes) * 60_000;
+      // Never wait more than 20 minutes: a run that starts that early is a mistake, so send rather than hang.
+      if (waitMs > 0) {
+        console.log(`Waiting ${Math.round(waitMs / 60_000)} min until ${sendAt} PKT...`);
+        await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 20 * 60_000)));
+      }
+    }
     let sent = 0;
     for (const message of messages) {
       try { await sendToTopic(message); sent += 1; } catch (error) { console.error(`${message.id}: ${error instanceof Error ? error.message : error}`); }

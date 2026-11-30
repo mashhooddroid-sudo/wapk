@@ -1,0 +1,83 @@
+# Daily brief: a short message for each of 67 cities, sent to the Weather Alert PK app twice a day.
+#   9:00 AM PKT   today and tonight            (cron 03:50 UTC, waits until 09:00 PKT)
+#   6:30 PM PKT   tonight and tomorrow         (cron 13:20 UTC, waits until 18:30 PKT)
+# GitHub often starts scheduled runs a few minutes late, so each starts ~10 minutes early and
+# pipeline/outlook/build_daily_brief.mjs waits for the exact time before sending.
+#
+# Sending is OFF until the repository variable BRIEF_SEND is "true" (Settings → Secrets and variables →
+# Actions → Variables). Until then every run only builds and prints the messages (a dry run).
+# Needs one repository secret to send:
+#   BRIEF_SECRET – the daily-brief key of the FCM worker (it can only send to brief_<city> topics)
+# Optional: BRIEF_USE_AI = "true" lets Cloudflare Workers AI (free tier) reword the messages; a reworded
+# message is used only if all its numbers match the data. Uses CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID.
+name: Daily brief
+
+on:
+  schedule:
+    - cron: "50 3 * * *"
+    - cron: "20 13 * * *"
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: "Which brief"
+        type: choice
+        options: [morning, evening]
+        default: morning
+      send:
+        description: "Really send to phones (otherwise a dry run that only prints the messages)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-brief
+  cancel-in-progress: false
+
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Choose slot and mode
+        id: plan
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "${{ github.event.schedule }}" = "50 3 * * *" ]; then slot=morning; at=09:00; else slot=evening; at=18:30; fi
+            send="${{ vars.BRIEF_SEND == 'true' }}"
+          else
+            slot="${{ inputs.slot }}"; at=""
+            send="${{ inputs.send }}"
+          fi
+          echo "slot=$slot" >> "$GITHUB_OUTPUT"
+          echo "at=$at" >> "$GITHUB_OUTPUT"
+          echo "send=$send" >> "$GITHUB_OUTPUT"
+          echo "Slot: $slot, send at: ${at:-now}, really send: $send"
+
+      - name: Build and send the brief
+        env:
+          FCM_WORKER_URL: https://weather-alert-fcm.mashhood2717.workers.dev
+          FCM_SEND_SECRET: ${{ secrets.BRIEF_SECRET }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          flags="--slot=${{ steps.plan.outputs.slot }}"
+          if [ -n "${{ steps.plan.outputs.at }}" ]; then flags="$flags --send-at=${{ steps.plan.outputs.at }}"; fi
+          if [ "${{ vars.BRIEF_USE_AI }}" = "true" ]; then flags="$flags --ai"; fi
+          if [ "${{ steps.plan.outputs.send }}" = "true" ]; then flags="$flags --send"; fi
+          node pipeline/outlook/build_daily_brief.mjs brief-out $flags
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brief-${{ steps.plan.outputs.slot }}
+          path: brief-out/brief.json
+          retention-days: 7
+          if-no-files-found: ignore
