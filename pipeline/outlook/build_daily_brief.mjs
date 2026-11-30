@@ -506,6 +506,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       try { await sendToTopic(message); sent += 1; } catch (error) { console.error(`${message.id}: ${error instanceof Error ? error.message : error}`); }
     }
     console.log(`Sent ${sent} of ${messages.length} city briefs.`);
+    // A failed send turns the GitHub run red (and GitHub emails about it), instead of passing silently.
+    if (sent < messages.length) {
+      console.error(`::error title=Daily brief::only ${sent} of ${messages.length} city briefs were sent`);
+      process.exitCode = 1;
+    }
   } else {
     for (const m of messages) console.log(`\n[${m.id}] ${m.severity}\n${m.title.en}\n${m.text.en}\n${m.title.ur}\n${m.text.ur}`);
     console.log(`\nbrief.json: ${messages.length} cities. Nothing was sent (no --send).`);
