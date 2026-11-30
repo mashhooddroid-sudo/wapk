@@ -4,9 +4,9 @@
 # GitHub often starts scheduled runs a few minutes late, so each starts ~10 minutes early and
 # pipeline/outlook/build_daily_brief.mjs waits for the exact time before sending.
 #
-# Sending is OFF until the repository variable BRIEF_SEND is set (Settings → Secrets and variables →
-# Actions → Variables): "evening" sends only the 6:30 PM brief, "true" sends both. Otherwise every run only
-# builds and prints the messages (a dry run).
+# Both briefs are sent automatically. The repository variable BRIEF_SEND (Settings → Secrets and variables →
+# Actions → Variables) can limit that: "evening" sends only the 6:30 PM brief, "false" sends nothing (each run
+# then only builds and prints the messages). Users are subscribed to their nearest city by the FCM worker.
 # Needs one repository secret to send:
 #   BRIEF_SECRET – the daily-brief key of the FCM worker (it can only send to brief_<city> topics)
 # Optional: BRIEF_USE_AI = "true" lets Cloudflare Workers AI (free tier) reword the messages; a reworded
@@ -56,9 +56,10 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
             if [ "${{ github.event.schedule }}" = "50 3 * * *" ]; then slot=morning; at=09:00; else slot=evening; at=18:30; fi
-            # BRIEF_SEND: "true" sends both briefs, "evening" only the 6:30 PM one, anything else neither.
+            # Both briefs go out automatically. BRIEF_SEND can limit that: "evening" sends only the 6:30 PM one,
+            # "false" sends neither (dry runs only).
             mode="${{ vars.BRIEF_SEND }}"
-            if [ "$mode" = "true" ] || { [ "$mode" = "evening" ] && [ "$slot" = "evening" ]; }; then send=true; else send=false; fi
+            if [ "$mode" = "false" ] || { [ "$mode" = "evening" ] && [ "$slot" = "morning" ]; }; then send=false; else send=true; fi
           else
             slot="${{ inputs.slot }}"; at=""
             send="${{ inputs.send }}"
