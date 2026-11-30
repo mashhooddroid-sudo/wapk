@@ -28,6 +28,10 @@ on:
         description: "Really send to phones (otherwise a dry run that only prints the messages)"
         type: boolean
         default: false
+      cities:
+        description: "Only these cities, e.g. islamabad,lahore (empty = all 67)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -70,11 +74,14 @@ jobs:
           FCM_SEND_SECRET: ${{ secrets.BRIEF_SECRET }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRIEF_CITIES: ${{ inputs.cities }}
         run: |
           flags="--slot=${{ steps.plan.outputs.slot }}"
           if [ -n "${{ steps.plan.outputs.at }}" ]; then flags="$flags --send-at=${{ steps.plan.outputs.at }}"; fi
           if [ "${{ vars.BRIEF_USE_AI }}" = "true" ]; then flags="$flags --ai"; fi
           if [ "${{ steps.plan.outputs.send }}" = "true" ]; then flags="$flags --send"; fi
+          cities="$(echo "$BRIEF_CITIES" | tr -cd "a-z0-9_,")"
+          if [ -n "$cities" ]; then flags="$flags --only=$cities"; fi
           node pipeline/outlook/build_daily_brief.mjs brief-out $flags
 
       - uses: actions/upload-artifact@v4
