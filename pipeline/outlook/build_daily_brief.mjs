@@ -95,7 +95,7 @@ async function fetchForecasts(cities) {
   const place = { latitude: cities.map((c) => c.lat).join(","), longitude: cities.map((c) => c.lon).join(","), timezone: TIMEZONE, forecast_days: "3" };
   const main = new URLSearchParams({
     ...place, models: "ecmwf_ifs",
-    hourly: "temperature_2m,apparent_temperature,precipitation,weather_code,cloud_cover,cape,dew_point_2m,wind_speed_10m,wind_gusts_10m,is_day",
+    hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,cloud_cover,cape,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day",
     daily: "sunrise,sunset",
   });
   const aux = new URLSearchParams({ ...place, hourly: "precipitation_probability,visibility,uv_index,freezing_level_height,temperature_500hPa,lifted_index,wind_speed_500hPa" });
@@ -155,6 +155,8 @@ function facts(payload, slot, today) {
       date: time.slice(0, 10), hour: Number(time.slice(11, 13)), code: wapk.hours[i]?.code ?? hourly.weather_code[i], hail: Boolean(wapk.hours[i]?.hail),
       temp: hourly.temperature_2m[i], feels: hourly.apparent_temperature?.[i], mm: hourly.precipitation[i] || 0,
       cloud: hourly.cloud_cover[i], gust: hourly.wind_gusts_10m[i], uv: hourly.uv_index?.[i], pm: hourly.pm2_5?.[i],
+      rh: hourly.relative_humidity_2m?.[i], wind: hourly.wind_speed_10m?.[i], wdir: hourly.wind_direction_10m?.[i],
+      pp: hourly.precipitation_probability?.[i],
     };
   });
   const dayDate = slot === "morning" ? today : tomorrow;
@@ -180,8 +182,39 @@ function facts(payload, slot, today) {
   if (fogNow.length >= 1) fog = { when: "now", dense: fogNow.some((h) => h.code >= 46), until: lifts(fogNow) };
   else if (fogLater.length >= 2) fog = { when: "later", dense: fogLater.filter((h) => h.code >= 46).length >= 2, until: lifts(fogLater) };
 
+  // The parts of the period the message describes, each with its own sky. At 9 AM: this morning, this
+  // afternoon, tonight. At 6:30 PM: tonight, tomorrow morning, tomorrow afternoon.
+  const partDate = slot === "morning" ? today : tomorrow;
+  const parts = {
+    morning: window.filter((h) => h.date === partDate && h.hour >= 6 && h.hour < 12),
+    afternoon: window.filter((h) => h.date === partDate && h.hour >= 12 && h.hour < 18),
+    night: window.filter((h) => (h.date === today && h.hour >= 18) || (h.date === tomorrow && h.hour < 6)),
+  };
+  // Wind over the day: speed range and the direction it mostly blows from (vector mean).
+  const windHours = day.length ? day : window;
+  let wx = 0, wy = 0;
+  for (const h of windHours) {
+    if (!Number.isFinite(h.wdir) || !Number.isFinite(h.wind)) continue;
+    wx += h.wind * Math.sin((h.wdir * Math.PI) / 180);
+    wy += h.wind * Math.cos((h.wdir * Math.PI) / 180);
+  }
+  const windFrom = wx || wy ? Math.round((((Math.atan2(wx, wy) * 180) / Math.PI) + 360) % 360) : null;
+  const daily = payload.daily || {};
+  const sunAt = (field, date) => { const i = (daily.time || []).indexOf(date); return i >= 0 ? daily[field]?.[i] ?? null : null; };
+  const pmMean = mean(finite(window.map((h) => h.pm)));
+
   return {
     slot, elevation, month: Number(today.slice(5, 7)),
+    sky: {
+      morning: partSky(parts.morning, true), afternoon: partSky(parts.afternoon, true), night: partSky(parts.night, false),
+    },
+    humidity: [round(min(finite(window.map((h) => h.rh)))), round(max(finite(window.map((h) => h.rh))))],
+    wind: [round(min(finite(windHours.map((h) => h.wind)))), round(max(finite(windHours.map((h) => h.wind))))],
+    windFrom,
+    rainChance: round(max(finite(window.map((h) => h.pp)))),
+    aqi: pm25ToAqi(pmMean),
+    sunrise: slot === "evening" ? sunAt("sunrise", tomorrow) : null,
+    sunset: sunAt("sunset", slot === "evening" ? tomorrow : today),
     high: round(max(finite(day.map((h) => h.temp))) ?? max(finite(window.map((h) => h.temp)))),
     low: round(min(finite(night.map((h) => h.temp))) ?? min(finite(window.map((h) => h.temp)))),
     feels: round(max(finite(day.map((h) => h.feels)))),
@@ -197,6 +230,35 @@ function facts(payload, slot, today) {
   };
 }
 function round(value, digits = 0) { return Number.isFinite(value) ? Number(value.toFixed(digits)) : null; }
+
+// What a part of the day looks like, from the hours' WAPK codes: storm, snow, sleet, rain, fog, mist, or the
+// sky. "clear" reads as "sunny" by day and "clear" at night.
+function partSky(hours, isDay) {
+  if (!hours.length) return null;
+  const count = (test) => hours.filter(test).length;
+  const sum = (test) => hours.filter(test).reduce((a, h) => a + h.mm, 0);
+  if (count((h) => h.code >= 95)) return "storm";
+  if (sum((h) => h.temp < 0.5) >= 0.5) return "snow";
+  if (sum((h) => h.temp >= 0.5 && h.temp <= 3) >= 0.5) return "sleet";
+  const rain = sum((h) => h.temp > 3);
+  if (rain >= 2) return "rain";
+  if (rain >= 0.3) return "lightRain";
+  if (count((h) => h.code >= 46 && h.code <= 47) >= 2) return "denseFog";
+  if (count((h) => h.code >= 45 && h.code <= 48) >= 2) return "fog";
+  if (count((h) => h.code === 44) >= 2) return "mist";
+  const cloud = mean(finite(hours.map((h) => h.cloud)));
+  if (cloud === null || cloud < 25) return isDay ? "sunny" : "clear";
+  return cloud < 60 ? "partly" : "cloudy";
+}
+
+// US AQI from a PM2.5 average (EPA breakpoints, 2024).
+function pm25ToAqi(pm) {
+  if (!Number.isFinite(pm)) return null;
+  const table = [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
+  const c = Math.min(Math.floor(pm * 10) / 10, 325.4);
+  const row = table.find(([lo, hi]) => c >= lo && c <= hi) || table.at(-1);
+  return Math.round(((row[3] - row[2]) / (row[1] - row[0])) * (c - row[0]) + row[2]);
+}
 
 // ── The rules: what kind of day, and which advice ────────────────────────────
 // Hazards first (most serious first); at most two hazards, then one everyday tip if there is room.
@@ -219,13 +281,21 @@ function situations(f) {
   const dry = f.rainMm < 0.5 && f.sleetMm < 0.5 && f.snowCm < 1 && f.stormHours === 0;
   const sunny = f.dayCloud !== null && f.dayCloud < 50;
   // Never invite people to sit outside in heavy smog, whatever the sky.
-  const outdoorsOk = !(f.pm >= 150);
+  const outdoorsOk = !(f.pm >= 150) && !(f.aqi > 150);
   if (outdoorsOk && dry && winter && sunny && f.high >= 12 && f.high <= 26) tips.push("winterSun");
   if (outdoorsOk && dry && !winter && f.high >= 20 && f.high <= 32 && f.gust < 40) tips.push("pleasant");
   if (dry && f.feels >= 35 && f.feels < 40) tips.push("warm");
   if (f.high !== null && f.high < 10) tips.push("coldDay");
   else if (f.low !== null && f.low <= 8 && f.low > 0) tips.push("coldNight");
+  // Unhealthy air without a smog warning: a health tip instead of an outdoor one.
+  if (f.aqi > 150 && !hazards.includes("smog")) tips.push("airCare");
   if (f.uv >= 9) tips.push("strongSun");
+  // Nothing else to say: what to wear.
+  if (!tips.length && !hazards.some((h) => ["storm", "heavyRain", "snow", "extremeHeat", "heat"].includes(h)) && f.high !== null) {
+    if (f.high >= 10 && f.high < 18) tips.push("layer");
+    else if (f.high >= 18 && f.high <= 26 && f.low > 8) tips.push("sweater");
+    else if (f.high > 26 && f.feels < 35) tips.push("cotton");
+  }
   return { hazards: hazards.slice(0, 2), tips: tips.slice(0, hazards.length ? 1 : 2) };
 }
 
@@ -313,8 +383,8 @@ const HAZARD = {
     `Hot day${evening(f) ? " tomorrow" : ""}, feels like ${f.feels}°C. Keep yourself hydrated and avoid the midday sun. 💧`,
     `${evening(f) ? "کل " : ""}گرم دن، درجہ حرارت ${f.feels}°C محسوس ہوگا۔ پانی زیادہ پئیں اور دوپہر کی دھوپ سے بچیں۔ 💧`],
   smog: (f) => [
-    `Heavy smog (PM2.5 about ${f.pm}). Wear a mask outdoors and keep windows closed in the morning and evening. 😷`,
-    `شدید اسموگ (PM2.5 تقریباً ${f.pm})۔ باہر ماسک پہنیں اور صبح شام کھڑکیاں بند رکھیں۔ 😷`],
+    `Heavy smog. Wear a mask outdoors and keep windows closed in the morning and evening. 😷`,
+    `شدید اسموگ۔ باہر ماسک پہنیں اور صبح شام کھڑکیاں بند رکھیں۔ 😷`],
   frost: (f) => [
     `Frost likely tonight at ${f.low}°C. Protect plants and keep warm. 🥶`,
     `آج رات ${f.low}°C کے ساتھ کہرا پڑنے کا امکان ہے۔ پودوں کو بچائیں اور خود کو گرم رکھیں۔ 🥶`],
@@ -360,34 +430,123 @@ const TIP = {
       ["Chilly night: a cup of hot soup or chai will help. 🍵", "ٹھنڈی رات، گرم سوپ یا چائے کا کپ مزہ دے گا۔ 🍵"],
     ],
   },
+  airCare: {
+    morning: [["Air is unhealthy: limit long outdoor exercise, especially for children and the elderly. 😷", "ہوا غیر صحت بخش ہے، خاص طور پر بچے اور بزرگ باہر لمبی ورزش سے گریز کریں۔ 😷"]],
+    evening: [["Air will be unhealthy: limit long outdoor exercise tomorrow, especially for children and the elderly. 😷", "ہوا غیر صحت بخش رہے گی، کل خاص طور پر بچے اور بزرگ باہر لمبی ورزش سے گریز کریں۔ 😷"]],
+  },
+  layer: {
+    morning: [["Wear a warm layer today. 🧥", "آج گرم کپڑوں کی ایک تہہ پہنیں۔ 🧥"]],
+    evening: [["Wear a warm layer tomorrow. 🧥", "کل گرم کپڑوں کی ایک تہہ پہنیں۔ 🧥"]],
+  },
+  sweater: {
+    morning: [["A light sweater for the morning and evening is enough. 🧶", "صبح اور شام کے لیے ہلکا سویٹر کافی ہے۔ 🧶"]],
+    evening: [["A light sweater for tomorrow morning and evening is enough. 🧶", "کل صبح اور شام کے لیے ہلکا سویٹر کافی ہے۔ 🧶"]],
+  },
+  cotton: {
+    morning: [["Light cotton clothes are best today. 👕", "آج ہلکے سوتی کپڑے بہترین ہیں۔ 👕"]],
+    evening: [["Light cotton clothes will be best tomorrow. 👕", "کل ہلکے سوتی کپڑے بہترین رہیں گے۔ 👕"]],
+  },
   strongSun: {
     morning: [["Strong sun at midday: use a cap or an umbrella. 🧢", "دوپہر میں تیز دھوپ، ٹوپی یا چھتری استعمال کریں۔ 🧢"]],
     evening: [["Strong sun tomorrow at midday: use a cap or an umbrella. 🧢", "کل دوپہر تیز دھوپ ہوگی، ٹوپی یا چھتری استعمال کریں۔ 🧢"]],
   },
 };
 
+const SKY = {
+  sunny: ["sunny", "دھوپ"], clear: ["clear", "صاف آسمان"], partly: ["partly cloudy", "جزوی ابر آلود"], cloudy: ["cloudy", "ابر آلود"],
+  mist: ["misty", "کہر"], fog: ["foggy", "دھند"], denseFog: ["dense fog", "گہری دھند"], lightRain: ["light rain", "ہلکی بارش"],
+  rain: ["rain", "بارش"], storm: ["thunderstorms", "گرج چمک کے ساتھ بارش"], snow: ["snow", "برف باری"], sleet: ["sleet", "برف آمیز بارش"],
+};
+const DIR_EN = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+const DIR_UR = ["شمال", "شمال مشرق", "مشرق", "جنوب مشرق", "جنوب", "جنوب مغرب", "مغرب", "شمال مغرب"];
+const AQI_BANDS = [
+  [50, "🟢", "Good", "اچھا"], [100, "🟡", "Moderate", "درمیانہ"], [150, "🟠", "Unhealthy for sensitive groups", "حساس افراد کے لیے غیر صحت بخش"],
+  [200, "🔴", "Unhealthy", "غیر صحت بخش"], [300, "🟣", "Very unhealthy", "انتہائی غیر صحت بخش"], [Infinity, "🟤", "Hazardous", "خطرناک"],
+];
+const skyEn = (key) => SKY[key]?.[0] ?? "";
+const skyUr = (key) => SKY[key]?.[1] ?? "";
+// "2026-12-01T06:52" -> "6:52 AM" / "صبح 6:52".
+function clockEn(iso) {
+  if (!iso) return null;
+  const [h, m] = iso.slice(11, 16).split(":").map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+function clockUr(iso) {
+  if (!iso) return null;
+  const [h, m] = iso.slice(11, 16).split(":").map(Number);
+  return `${h < 12 ? "صبح" : h < 16 ? "دوپہر" : "شام"} ${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`;
+}
+
+// The message, one fact per line: warnings first, then the forecast for each part of the period, wind /
+// humidity / rain chance, air quality, sunrise and sunset, and a tip.
 function templateMessage(city, f, s, seed) {
-  const [skyEn, skyUr] = sky(f);
   const [nightEn, nightUr] = nightWord(f.low);
-  const afterFog = s.hazards.includes("denseFog") || s.hazards.includes("fog");
-  let summaryEn, summaryUr;
+  const showFeels = f.feels !== null && f.high !== null && Math.abs(f.feels - f.high) >= 2;
+  const feelsEn = showFeels ? ` (feels like ${f.feels}°C)` : "";
+  const feelsUr = showFeels ? ` (محسوس ${f.feels}°C)` : "";
+  const { morning, afternoon, night } = f.sky;
+  const sameDay = !morning || !afternoon || morning === afternoon;
+  const dayKey = afternoon || morning;
+
+  const tonightEn = `🌙 Tonight: ${skyEn(night)}, ${nightEn}, down to ${f.low}°C.`;
+  let tonightUr = `🌙 آج رات: ${skyUr(night)}، ${nightUr}، کم سے کم ${f.low}°C۔`;
+  let dayEn, dayUr;
   if (evening(f)) {
-    summaryEn = `${nightEn[0].toUpperCase()}${nightEn.slice(1)} tonight, down to ${f.low}°C; tomorrow ${afterFog ? "after the fog, " : ""}${skyEn.toLowerCase()}, up to ${f.high}°C.`;
-    summaryUr = `آج رات ${nightUr}، کم سے کم ${f.low}°C؛ کل ${afterFog ? "دھند کے بعد " : ""}${skyUr}، زیادہ سے زیادہ ${f.high}°C۔`;
+    dayEn = `☀️ Tomorrow: ${sameDay ? skyEn(dayKey) : `${skyEn(morning)} in the morning, ${skyEn(afternoon)} in the afternoon`}; up to ${f.high}°C${feelsEn}.`;
+    dayUr = `☀️ کل: ${sameDay ? skyUr(dayKey) : `صبح ${skyUr(morning)}، دوپہر ${skyUr(afternoon)}`}؛ زیادہ سے زیادہ ${f.high}°C${feelsUr}۔`;
   } else {
-    const lead = afterFog && f.fog.when === "now";
-    summaryEn = `${lead ? `After the fog, ${skyEn.toLowerCase()}` : skyEn} today, up to ${f.high}°C; ${nightEn} tonight, down to ${f.low}°C.`;
-    summaryUr = `آج ${lead ? "دھند کے بعد " : ""}${skyUr}، زیادہ سے زیادہ ${f.high}°C؛ رات ${nightUr}، کم سے کم ${f.low}°C۔`;
+    dayEn = `☀️ Today: ${sameDay ? skyEn(dayKey) : `${skyEn(morning)} this morning, ${skyEn(afternoon)} this afternoon`}; up to ${f.high}°C${feelsEn}.`;
+    dayUr = `☀️ آج: ${sameDay ? skyUr(dayKey) : `صبح ${skyUr(morning)}، دوپہر ${skyUr(afternoon)}`}؛ زیادہ سے زیادہ ${f.high}°C${feelsUr}۔`;
+    tonightUr = `🌙 رات: ${skyUr(night)}، ${nightUr}، کم سے کم ${f.low}°C۔`;
   }
-  const hazardLines = s.hazards.map((key) => HAZARD[key](f));
-  const tipLines = s.tips.map((key, i) => { const list = TIP[key][f.slot]; return list[(seed + i) % list.length]; });
-  const lines = [...hazardLines, [summaryEn, summaryUr], ...tipLines];
+  const forecast = evening(f) ? [[tonightEn, tonightUr], [dayEn, dayUr]] : [[dayEn, dayUr], [tonightEn, tonightUr]];
+
+  // Wind, humidity, rain chance (and UV when it matters) on one line.
+  const detailsEn = [];
+  const detailsUr = [];
+  if (f.wind[1] !== null) {
+    if (f.wind[1] < 6 || f.windFrom === null) {
+      detailsEn.push("💨 Calm winds");
+      detailsUr.push("💨 ہوا تقریباً بند");
+    } else {
+      const d = Math.round(f.windFrom / 45) % 8;
+      const same = f.wind[0] === f.wind[1];
+      detailsEn.push(`💨 Wind from the ${DIR_EN[d]}, ${same ? f.wind[1] : `${f.wind[0]}–${f.wind[1]}`} km/h`);
+      detailsUr.push(`💨 ہوا ${DIR_UR[d]} سے، ${same ? f.wind[1] : `${f.wind[0]} تا ${f.wind[1]}`} کلومیٹر فی گھنٹہ`);
+    }
+  }
+  if (f.humidity[0] !== null) {
+    detailsEn.push(`💧 Humidity ${f.humidity[0]}–${f.humidity[1]}%`);
+    detailsUr.push(`💧 نمی ${f.humidity[0]} تا ${f.humidity[1]}%`);
+  }
+  if (f.rainChance !== null) {
+    detailsEn.push(`☔ Rain chance ${f.rainChance}%`);
+    detailsUr.push(`☔ بارش کا امکان ${f.rainChance}%`);
+  }
+  if (f.uv >= 6) {
+    detailsEn.push(`🔆 UV ${f.uv}`);
+    detailsUr.push(`🔆 یو وی ${f.uv}`);
+  }
+
+  const lines = [...s.hazards.map((key) => HAZARD[key](f)), ...forecast];
+  if (detailsEn.length) lines.push([detailsEn.join(" · "), detailsUr.join(" · ")]);
+  if (f.aqi !== null) {
+    const [, icon, en, ur] = AQI_BANDS.find(([top]) => f.aqi <= top);
+    lines.push([`${icon} Air quality: ${en} (AQI ${f.aqi})`, `${icon} ہوا کا معیار: ${ur} (AQI ${f.aqi})`]);
+  }
+  if (evening(f) && f.sunrise && f.sunset) {
+    lines.push([`🌅 Tomorrow: sunrise ${clockEn(f.sunrise)} · sunset ${clockEn(f.sunset)}`, `🌅 کل: طلوع آفتاب ${clockUr(f.sunrise)} · غروب آفتاب ${clockUr(f.sunset)}`]);
+  } else if (f.sunset) {
+    lines.push([`🌇 Sunset ${clockEn(f.sunset)}`, `🌇 غروب آفتاب ${clockUr(f.sunset)}`]);
+  }
+  lines.push(...s.tips.map((key, i) => { const list = TIP[key][f.slot]; return list[(seed + i) % list.length]; }));
+
   const severe = s.hazards.some((key) => ["storm", "heavyRain", "snow", "denseFog", "wind", "extremeHeat", "smog"].includes(key));
   return {
     title: evening(f)
       ? { en: `${city.name}: tonight and tomorrow`, ur: `${city.ur}: آج رات اور کل کا موسم` }
       : { en: `${city.name}: today's weather`, ur: `${city.ur}: آج کا موسم` },
-    text: { en: lines.map((pair) => pair[0]).join(" "), ur: lines.map((pair) => pair[1]).join(" ") },
+    text: { en: lines.map((pair) => pair[0]).join("\n"), ur: lines.map((pair) => pair[1]).join("\n") },
     severity: severe ? "moderate" : "low",
   };
 }
