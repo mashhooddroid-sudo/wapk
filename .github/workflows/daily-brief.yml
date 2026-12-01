@@ -17,6 +17,8 @@ on:
   schedule:
     - cron: "50 3 * * *"
     - cron: "20 13 * * *"
+    # TEMPORARY test (1 Dec 2026): does GitHub fire a schedule at all? Dry run, sends nothing. Remove after.
+    - cron: "45 5 * * *"
   workflow_dispatch:
     inputs:
       slot:
@@ -55,6 +57,11 @@ jobs:
         id: plan
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
+            if [ "${{ github.event.schedule }}" = "45 5 * * *" ]; then
+              # TEMPORARY schedule test: build the evening brief but never send.
+              echo "slot=evening" >> "$GITHUB_OUTPUT"; echo "at=" >> "$GITHUB_OUTPUT"; echo "send=false" >> "$GITHUB_OUTPUT"
+              echo "Schedule test run: dry run, nothing sent"; exit 0
+            fi
             if [ "${{ github.event.schedule }}" = "50 3 * * *" ]; then slot=morning; at=09:00; else slot=evening; at=18:30; fi
             # Both briefs go out automatically. BRIEF_SEND can limit that: "evening" sends only the 6:30 PM one,
             # "false" sends neither (dry runs only).
