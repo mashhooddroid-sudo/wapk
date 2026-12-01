@@ -1,12 +1,13 @@
-# Daily brief: a short message for each of 67 cities, sent to the Weather Alert PK app twice a day.
-#   9:00 AM PKT   today and tonight            (cron 03:50 UTC, waits until 09:00 PKT)
-#   6:30 PM PKT   tonight and tomorrow         (cron 13:20 UTC, waits until 18:30 PKT)
-# GitHub often starts scheduled runs a few minutes late, so each starts ~10 minutes early and
-# pipeline/outlook/build_daily_brief.mjs waits for the exact time before sending.
+# Daily brief: a short message for each of 67 cities, for the Weather Alert PK app.
 #
-# Both briefs are sent automatically. The repository variable BRIEF_SEND (Settings → Secrets and variables →
-# Actions → Variables) can limit that: "evening" sends only the 6:30 PM brief, "false" sends nothing (each run
-# then only builds and prints the messages). Users are subscribed to their nearest city by the FCM worker.
+# MANUAL RUNS ONLY. Since 1 Dec 2026 the automatic 9:00 AM and 6:30 PM briefs are built and sent by the
+# FCM worker itself (weather-alert-fcm, crons 0 4 * * * and 30 13 * * * UTC), from brief-core.js, which is
+# generated from this repo's build_daily_brief.mjs and weather-logic.js. GitHub's scheduler skipped the
+# 9:00 AM run on 1 Dec and most of forecast-data's hourly runs, so it no longer times the brief.
+# After changing the brief's rules, cities or wording here, regenerate brief-core.js in the app repo
+# (cloudflare-worker/tools/sync-brief-from-wapk.mjs) and redeploy the worker.
+#
+# Use this workflow to preview a brief (leave "send" unticked) or to send one by hand.
 # Needs one repository secret to send:
 #   BRIEF_SECRET – the daily-brief key of the FCM worker (it can only send to brief_<city> topics)
 # Optional: BRIEF_USE_AI = "true" lets Cloudflare Workers AI (free tier) reword the messages; a reworded
@@ -14,11 +15,6 @@
 name: Daily brief
 
 on:
-  schedule:
-    - cron: "50 3 * * *"
-    - cron: "20 13 * * *"
-    # TEMPORARY test (1 Dec 2026, 10:25 AM PKT): does GitHub fire a schedule at all? Dry run, sends nothing. Remove after.
-    - cron: "25 5 * * *"
   workflow_dispatch:
     inputs:
       slot:
@@ -56,21 +52,8 @@ jobs:
       - name: Choose slot and mode
         id: plan
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            if [ "${{ github.event.schedule }}" = "25 5 * * *" ]; then
-              # TEMPORARY schedule test: build the evening brief but never send.
-              echo "slot=evening" >> "$GITHUB_OUTPUT"; echo "at=" >> "$GITHUB_OUTPUT"; echo "send=false" >> "$GITHUB_OUTPUT"
-              echo "Schedule test run: dry run, nothing sent"; exit 0
-            fi
-            if [ "${{ github.event.schedule }}" = "50 3 * * *" ]; then slot=morning; at=09:00; else slot=evening; at=18:30; fi
-            # Both briefs go out automatically. BRIEF_SEND can limit that: "evening" sends only the 6:30 PM one,
-            # "false" sends neither (dry runs only).
-            mode="${{ vars.BRIEF_SEND }}"
-            if [ "$mode" = "false" ] || { [ "$mode" = "evening" ] && [ "$slot" = "morning" ]; }; then send=false; else send=true; fi
-          else
-            slot="${{ inputs.slot }}"; at=""
-            send="${{ inputs.send }}"
-          fi
+          slot="${{ inputs.slot }}"; at=""
+          send="${{ inputs.send }}"
           echo "slot=$slot" >> "$GITHUB_OUTPUT"
           echo "at=$at" >> "$GITHUB_OUTPUT"
           echo "send=$send" >> "$GITHUB_OUTPUT"
