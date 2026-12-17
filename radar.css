@@ -125,7 +125,7 @@
 
 /* Embedded in the WAPK app: only the map, filling the screen. */
 .is-embed body { overflow: hidden; }
-.is-embed .sidebar, .is-embed .topbar, .is-embed .mobile-nav, .is-embed #mapsView > :not(#radarMapStage), .is-embed #radarFullscreenButton { display: none !important; }
+.is-embed .sidebar, .is-embed .topbar, .is-embed .mobile-nav, .is-embed .site-footer, .is-embed #mapsView > :not(#radarMapStage), .is-embed #radarFullscreenButton { display: none !important; }
 .is-embed .app-shell { z-index: 500; }
 .is-embed .map-stage { position: fixed; inset: 0; z-index: 400; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
 .map-chip { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border-radius: 10px; font: 600 12px 'DM Sans', sans-serif; }

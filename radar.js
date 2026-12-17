@@ -2672,7 +2672,7 @@
     }
     const parts = [summary.shown.length ? `Showing ${summary.shown.join(", ")}.` : "No IMD radar picture is current right now."];
     if (summary.stale.length) parts.push(`Not updating: ${summary.stale.join(", ")}.`);
-    els.imdStatus.textContent = `${parts.join(" ")} IMD pictures, rain cut out and placed by WAPK; positions within a few km.`;
+    els.imdStatus.textContent = `${parts.join(" ")} IMD pictures, rain cut out and placed by WeatherPK; positions within a few km.`;
   }
 
   function readImdPreference() {

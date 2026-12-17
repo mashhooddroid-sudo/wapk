@@ -58,7 +58,7 @@
     overview.hidden = true;
     maps.hidden = false;
     document.body.classList.add('view-maps');
-    document.title = `Lightning map — ${baseTitle}`;
+    document.title = 'Weather map | WeatherPK';
     if (!wasVisible) {
       window.scrollTo({ top: 0, behavior: 'auto' });
       byId('mapsHeading')?.focus({ preventScroll: true });
@@ -97,7 +97,7 @@
     overview.hidden = true;
     health.hidden = false;
     document.body.classList.remove('view-maps');
-    document.title = `Health — ${baseTitle}`;
+    document.title = 'Health | WeatherPK';
     if (!wasVisible) {
       window.scrollTo({ top: 0, behavior: 'auto' });
       byId('healthHeading')?.focus({ preventScroll: true });
@@ -116,7 +116,7 @@
     overview.hidden = true;
     outlook.hidden = false;
     document.body.classList.remove('view-maps');
-    document.title = `7-day outlook — ${baseTitle}`;
+    document.title = '7-day outlook | WeatherPK';
     if (!wasVisible) {
       window.scrollTo({ top: 0, behavior: 'auto' });
       byId('outlookHeading')?.focus({ preventScroll: true });

@@ -46,7 +46,7 @@
     close.innerHTML = uiIcon("close");
     head.append(titles, close);
     const body = element("div", "detail-scroll");
-    const note = element("p", "detail-note", "ECMWF IFS · storm and hail rules from Weather Alert PK · tap a column to show it on the map");
+    const note = element("p", "detail-note", "ECMWF IFS · storm and hail rules from WeatherPK · tap a column to show it on the map");
     panel.append(head, body, note);
     stage.append(panel);
 

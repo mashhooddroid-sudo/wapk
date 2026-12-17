@@ -98,7 +98,7 @@
     // Thunderstorms by the WAPK app's rules: rain and instability together, not CAPE alone (see the pipeline).
     storm: categoryLayer({
       label: "Thunderstorms", type: "Thunderstorms", field: "storm",
-      note: "Thunderstorms show only where the model has rain and enough instability (CAPE), using the WAPK app's rules; hail where the freezing level is low, it is cold aloft and winds aloft are strong.",
+      note: "Thunderstorms show only where the model has rain and enough instability (CAPE), using WeatherPK's rules; hail where the freezing level is low, it is cold aloft and winds aloft are strong.",
       categories: [[1, "Isolated", "#f6d04d"], [2, "Scattered", "#f39a2d"], [3, "Thunderstorms", "#e4402d"], [4, "Heavy", "#b0186b"], [5, "With hail", "#4ee6ff"]],
       symbols: { 1: [95], 2: [96], 3: [97], 4: [99], 5: [97, true] },
     }),

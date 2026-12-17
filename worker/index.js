@@ -43,7 +43,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const CHECKPOINT_MS = 15 * 60 * 1000;
 const CHECKPOINTS_PER_HOUR = 4;
-const DEFAULT_REFRESH_INTERVAL_SECONDS = 15 * 60;
 const DEFAULT_RETURN_LIMIT = 5_000;
 const DEFAULT_AGGREGATE_LIMIT = 20_000;
 
@@ -92,6 +91,37 @@ const POLLEN_MONTHS = ["january", "february", "march", "april", "may", "june", "
 // Per-isolate copy of the last good manifest (the Cache API is not available on workers.dev).
 let pmdRadarCache = null;
 
+// Lightning is served from a snapshot the cron rewrites every 5 minutes (table strike_snapshot), so a visit reads one
+// database row instead of every strike of the last 24 hours several times over.
+//   "strikes"  every strike of the last 24 hours as [lat, lon, epochMs], newest first
+//   "default"  the finished answer to /api/strikes?hours=24&limit=5000, which is what the sites ask for
+const STRIKE_SNAPSHOT_MAX = 40_000; // About 1.2 MB; D1 rows hold at most 2 MB.
+const STRIKE_SNAPSHOT_STALE_MS = 10 * 60 * 1000; // Two missed cron runs.
+let strikeRefresh = null;
+
+// Short-lived copies of database answers, kept in this isolate's memory.
+const memory = new Map();
+async function remember(key, ttlMs, load) {
+  const kept = memory.get(key);
+  if (kept && Date.now() - kept.at < ttlMs) return kept.value;
+  const value = await load();
+  memory.set(key, { value, at: Date.now() });
+  return value;
+}
+
+// Per visitor address. The limits are high because Pakistani mobile networks put many people behind one address, and
+// one satellite playback loads about 100 pictures. Place search is stricter: it is passed on to OpenStreetMap.
+async function isRateLimited(request, url, env) {
+  const limiter = url.pathname === "/api/search" ? env.SEARCH_LIMITER : env.API_LIMITER;
+  if (!limiter) return false;
+  try {
+    const { success } = await limiter.limit({ key: request.headers.get("CF-Connecting-IP") || "unknown" });
+    return !success;
+  } catch {
+    return false; // Never take the API down because the limiter failed.
+  }
+}
+
 function inPakistan(lat, lon) {
   return (
     lat >= PK_BBOX.latMin &&
@@ -103,7 +133,7 @@ function inPakistan(lat, lon) {
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
@@ -114,14 +144,13 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (await isRateLimited(request, url, env)) {
+      return jsonResponse({ success: false, error: "Too many requests. Try again in a minute." }, 429, { "Retry-After": "60" });
+    }
 
     try {
       if (url.pathname === "/api/strikes") {
-        return await handleStrikes(request, env, ctx);
-      }
-
-      if (url.pathname === "/api/refresh") {
-        return await handleRefresh(request, env);
+        return await handleStrikes(url, env, ctx);
       }
 
       if (url.pathname === "/api/search") {
@@ -175,10 +204,7 @@ export default {
 
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(
-      refreshFromUpstream(env, {
-        force: true,
-        reason: `cron:${controller.cron || "manual"}`,
-      }),
+      refreshFromUpstream(env, `cron:${controller.cron || "manual"}`),
     );
     ctx.waitUntil(refreshSatelliteIfDue(env));
     ctx.waitUntil(refreshPollenIfDue(env));
@@ -186,251 +212,144 @@ export default {
   },
 };
 
-async function handleStrikes(request, env, ctx) {
+async function handleStrikes(url, env, ctx) {
   assertDb(env);
-  const url = new URL(request.url);
-  const refreshRequested = url.searchParams.get("refresh") === "1";
-
-  if (refreshRequested || (await shouldRefresh(env))) {
-    const refreshPromise = refreshFromUpstream(env, {
-      force: refreshRequested,
-      reason: refreshRequested ? "manual-query" : "stale-request",
-    });
-
-    if (refreshRequested) {
-      await refreshPromise;
-    } else {
-      ctx.waitUntil(refreshPromise);
-    }
-  }
-
   const hours = clampNumber(Number(url.searchParams.get("hours") || 24), 1, 24, 24);
-  const maxLimit = getAggregateLimit(env);
   const limit = clampNumber(
     Number(url.searchParams.get("limit") || DEFAULT_RETURN_LIMIT),
     1,
-    maxLimit,
+    getAggregateLimit(env),
     DEFAULT_RETURN_LIMIT,
   );
-  const cutoff = Date.now() - hours * HOUR_MS;
-  const latestEndMs = await getLatestTimelineEndMs(env, cutoff);
-  const timelineStartMs = latestEndMs - hours * HOUR_MS;
+  const id = hours === 24 && limit === DEFAULT_RETURN_LIMIT ? "default" : "strikes";
+  const read = () => remember(`strikes:${id}`, 20_000, () => readStrikeSnapshot(env, id));
 
-  const [dataResult, countResult, timeline] = await Promise.all([
-    env.DB.prepare(
-      `SELECT id, lat, lon, timestamp, timestamp_ms AS timestampMs
-       FROM strikes
-       WHERE timestamp_ms >= ?
-       ORDER BY timestamp_ms DESC
-       LIMIT ?`,
-    )
-      .bind(cutoff, limit)
-      .all(),
-    env.DB.prepare("SELECT COUNT(*) AS count FROM strikes WHERE timestamp_ms >= ?")
-      .bind(cutoff)
-      .first(),
-    buildTimelineFromDb(env, timelineStartMs, latestEndMs),
-  ]);
-
-  const data = (dataResult.results || []).map((row) => ({
-    id: String(row.id),
-    lat: Number(row.lat),
-    lon: Number(row.lon),
-    timestamp: String(row.timestamp),
-    timestampMs: Number(row.timestampMs),
-  }));
-
-  return jsonResponse(
-    {
-      success: true,
-      source: "cloudflare-d1",
-      generatedAt: new Date().toISOString(),
-      hours,
-      checkpointMinutes: 15,
-      count: data.length,
-      returned: data.length,
-      totalCached: Number(countResult?.count || 0),
-      timeline,
-      data,
-      nearest: null,
-    },
-    200,
-    { "Cache-Control": "public, max-age=20" },
-  );
-}
-
-async function handleRefresh(request, env) {
-  if (request.method !== "POST") {
-    return jsonResponse(
-      { success: false, error: "Use POST to refresh the strike database." },
-      405,
-      { Allow: "POST" },
-    );
+  let snapshot = await read();
+  if (!snapshot || Date.now() - snapshot.updatedAt > STRIKE_SNAPSHOT_STALE_MS) {
+    // First use, or the cron has stopped: refresh once, however many visitors are waiting.
+    strikeRefresh ||= refreshFromUpstream(env, "stale-request").finally(() => { strikeRefresh = null; });
+    if (snapshot) {
+      ctx.waitUntil(strikeRefresh.catch((error) => console.error(JSON.stringify({ message: "strike refresh failed", error: String(error) }))));
+    } else {
+      await strikeRefresh;
+      memory.delete(`strikes:${id}`);
+      snapshot = await read();
+    }
   }
 
-  const result = await refreshFromUpstream(env, { force: true, reason: "manual-post" });
-  return jsonResponse(
-    {
-      success: true,
-      refreshed: true,
-      storedCount: result.storedCount,
-      upstreamCount: result.upstreamCount,
-      purgedCount: result.purgedCount,
-      latestTimestamp: result.latestTimestamp
-        ? new Date(result.latestTimestamp).toISOString()
-        : null,
-    },
-    200,
-    { "Cache-Control": "no-store" },
-  );
+  const body = id === "default" ? snapshot.data : JSON.stringify(strikesAnswer(JSON.parse(snapshot.data), snapshot.updatedAt, hours, limit));
+  return new Response(body, {
+    headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "public, max-age=20" },
+  });
 }
 
-async function refreshFromUpstream(env, options = {}) {
+async function readStrikeSnapshot(env, id) {
+  try {
+    return await env.DB.prepare("SELECT updated_at AS updatedAt, data FROM strike_snapshot WHERE id = ?").bind(id).first();
+  } catch (error) {
+    if (String(error).includes("no such table")) return null; // Before the first refresh.
+    throw error;
+  }
+}
+
+// `strikes` are [lat, lon, epochMs], newest first.
+function strikesAnswer(strikes, now, hours, limit) {
+  const cutoff = now - hours * HOUR_MS;
+  const recent = strikes.filter((strike) => strike[2] >= cutoff);
+  const anchorMs = recent[0]?.[2] || now;
+  const endMs = Math.floor(anchorMs / CHECKPOINT_MS) * CHECKPOINT_MS + CHECKPOINT_MS;
+  const data = recent.slice(0, limit).map(([lat, lon, timestampMs]) => ({
+    id: strikeKey(lat, lon, timestampMs),
+    lat,
+    lon,
+    timestamp: new Date(timestampMs).toISOString(),
+    timestampMs,
+  }));
+  return {
+    success: true,
+    source: "cloudflare-d1",
+    generatedAt: new Date(now).toISOString(),
+    hours,
+    checkpointMinutes: 15,
+    count: data.length,
+    returned: data.length,
+    totalCached: recent.length,
+    timeline: strikeTimeline(recent, endMs, hours * CHECKPOINTS_PER_HOUR),
+    data,
+    nearest: null,
+  };
+}
+
+function strikeTimeline(strikes, endMs, checkpoints) {
+  const startMs = endMs - checkpoints * CHECKPOINT_MS;
+  const counts = new Array(checkpoints).fill(0);
+  for (const strike of strikes) {
+    const index = Math.floor((strike[2] - startMs) / CHECKPOINT_MS);
+    if (index >= 0 && index < checkpoints) counts[index] += 1;
+  }
+  return counts.map((count, index) => ({
+    start: new Date(startMs + index * CHECKPOINT_MS).toISOString(),
+    end: new Date(startMs + (index + 1) * CHECKPOINT_MS).toISOString(),
+    count,
+  }));
+}
+
+// The same strike arrives in several feed downloads in a row; its time and position identify it.
+function strikeKey(lat, lon, timestampMs) {
+  return `${timestampMs}:${lat.toFixed(4)}:${lon.toFixed(4)}`;
+}
+
+// Merges the feed's latest strikes into the snapshot and drops those older than 24 hours.
+async function refreshFromUpstream(env, reason) {
   assertDb(env);
-  const endpoint = env.STRIKES_ENDPOINT || UPSTREAM_STRIKES_ENDPOINT;
-  const response = await fetch(endpoint, {
+  const response = await fetch(env.STRIKES_ENDPOINT || UPSTREAM_STRIKES_ENDPOINT, {
     headers: { Accept: "application/json" },
   });
-
   if (!response.ok) {
     throw new Error(`Upstream strike feed returned ${response.status}`);
   }
 
   const payload = await response.json();
-  let raw = Array.isArray(payload) ? payload : payload.data || payload.strikes || [];
-  // The lightning-alerts /buffer returns strikes as [lat, lon, epochMs] arrays —
-  // convert to the {lat, lon, timestamp} objects normalizeStrike expects.
-  raw = raw.map((s) =>
-    Array.isArray(s)
-      ? { lat: s[0], lon: s[1], timestamp: new Date(s[2]).toISOString() }
-      : s,
-  );
-  const cutoff = Date.now() - DAY_MS;
-  const strikes = raw
-    .map((item, index) => normalizeStrike(item, index, payload?.date || null))
-    .filter(
-      (strike) =>
-        strike && strike.timestampMs >= cutoff && inPakistan(strike.lat, strike.lon),
-    );
+  // The lightning-alerts /buffer returns strikes as [lat, lon, epochMs]; other feeds send objects.
+  const raw = Array.isArray(payload) ? payload : payload.data || payload.strikes || [];
+  const incoming = raw.map(normalizeStrike).filter((strike) => strike && inPakistan(strike[0], strike[1]));
 
-  let storedCount = 0;
-  for (let index = 0; index < strikes.length; index += 40) {
-    const batch = strikes.slice(index, index + 40).map((strike) =>
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO strikes
-          (id, lat, lon, timestamp, timestamp_ms, source_date, raw_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(
-        strike.id,
-        strike.lat,
-        strike.lon,
-        strike.timestamp,
-        strike.timestampMs,
-        strike.sourceDate,
-        strike.rawJson,
-      ),
-    );
-    const results = await env.DB.batch(batch);
-    storedCount += results.filter((result) => result.success).length;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS strike_snapshot (id TEXT PRIMARY KEY, updated_at INTEGER NOT NULL, data TEXT NOT NULL)").run();
+  const now = Date.now();
+  const previous = await readStrikeSnapshot(env, "strikes");
+  const kept = previous ? JSON.parse(previous.data) : await strikesFromOldTable(env, now - DAY_MS);
+
+  const merged = new Map();
+  for (const strike of [...kept, ...incoming]) {
+    if (strike[2] >= now - DAY_MS) merged.set(strikeKey(...strike), strike);
   }
+  const strikes = [...merged.values()].sort((a, b) => b[2] - a[2]).slice(0, STRIKE_SNAPSHOT_MAX);
 
-  const purge = await env.DB.prepare("DELETE FROM strikes WHERE timestamp_ms < ?")
-    .bind(cutoff)
-    .run();
-  const latestTimestamp = strikes
-    .map((strike) => strike.timestampMs)
-    .sort((a, b) => b - a)[0];
-
-  await env.DB.prepare(
-    `INSERT INTO ingest_runs
-      (reason, upstream_count, stored_count, latest_timestamp_ms)
-     VALUES (?, ?, ?, ?)`,
-  )
-    .bind(
-      options.reason || "unknown",
-      raw.length,
-      storedCount,
-      latestTimestamp || null,
-    )
-    .run();
-
-  return {
-    upstreamCount: raw.length,
-    storedCount,
-    purgedCount: purge.meta?.changes || 0,
-    latestTimestamp: latestTimestamp || null,
-  };
+  const save = "INSERT OR REPLACE INTO strike_snapshot (id, updated_at, data) VALUES (?, ?, ?)";
+  await env.DB.batch([
+    env.DB.prepare(save).bind("strikes", now, JSON.stringify(strikes)),
+    env.DB.prepare(save).bind("default", now, JSON.stringify(strikesAnswer(strikes, now, 24, DEFAULT_RETURN_LIMIT))),
+    env.DB.prepare("INSERT INTO ingest_runs (reason, upstream_count, stored_count, latest_timestamp_ms) VALUES (?, ?, ?, ?)")
+      .bind(reason, raw.length, strikes.length, strikes[0]?.[2] || null),
+  ]);
 }
 
-async function shouldRefresh(env) {
-  const latestRun = await env.DB.prepare(
-    "SELECT ran_at AS ranAt FROM ingest_runs ORDER BY ran_at DESC LIMIT 1",
-  ).first();
-
-  if (!latestRun?.ranAt) {
-    return true;
+// Until 17 Dec 2026 every strike had its own row in `strikes`. Read once, so the last 24 hours survive the change.
+async function strikesFromOldTable(env, cutoff) {
+  try {
+    const rows = await env.DB.prepare("SELECT lat, lon, timestamp_ms AS ms FROM strikes WHERE timestamp_ms >= ? ORDER BY timestamp_ms DESC LIMIT ?")
+      .bind(cutoff, STRIKE_SNAPSHOT_MAX).all();
+    return (rows.results || []).map((row) => [Number(row.lat), Number(row.lon), Number(row.ms)]);
+  } catch {
+    return [];
   }
-
-  const latestRunMs = Date.parse(`${latestRun.ranAt}Z`);
-  if (Number.isNaN(latestRunMs)) {
-    return true;
-  }
-
-  return Date.now() - latestRunMs > getRefreshIntervalSeconds(env) * 1000;
-}
-
-async function buildTimelineFromDb(env, startMs, endMs) {
-  const checkpointCount = Math.ceil((endMs - startMs) / CHECKPOINT_MS);
-  const buckets = [];
-  const bucketByStart = new Map();
-
-  for (let index = checkpointCount - 1; index >= 0; index -= 1) {
-    const bucketEnd = endMs - index * CHECKPOINT_MS;
-    const bucketStart = bucketEnd - CHECKPOINT_MS;
-    const bucket = {
-      start: new Date(bucketStart).toISOString(),
-      end: new Date(bucketEnd).toISOString(),
-      count: 0,
-    };
-    buckets.push(bucket);
-    bucketByStart.set(bucketStart, bucket);
-  }
-
-  const result = await env.DB.prepare(
-    `SELECT CAST((timestamp_ms / ?) AS INTEGER) * ? AS startMs,
-            COUNT(*) AS count
-     FROM strikes
-     WHERE timestamp_ms >= ? AND timestamp_ms <= ?
-     GROUP BY startMs`,
-  )
-    .bind(CHECKPOINT_MS, CHECKPOINT_MS, startMs, endMs)
-    .all();
-
-  for (const row of result.results || []) {
-    const bucket = bucketByStart.get(Number(row.startMs));
-    if (bucket) {
-      bucket.count = Number(row.count || 0);
-    }
-  }
-
-  return buckets.slice(-(24 * CHECKPOINTS_PER_HOUR));
-}
-
-async function getLatestTimelineEndMs(env, fallbackCutoff) {
-  const latest = await env.DB.prepare(
-    "SELECT timestamp_ms AS timestampMs FROM strikes WHERE timestamp_ms >= ? ORDER BY timestamp_ms DESC LIMIT 1",
-  )
-    .bind(fallbackCutoff)
-    .first();
-  const anchorMs = Number(latest?.timestampMs) || Date.now();
-  return Math.floor(anchorMs / CHECKPOINT_MS) * CHECKPOINT_MS + CHECKPOINT_MS;
 }
 
 async function handleWeatherLayers(env) {
-  const [precipitation, clouds] = await Promise.allSettled([
+  const [precipitation, clouds] = await remember("weather-layers", 60_000, () => Promise.allSettled([
     fetchEumetsatPrecipitationMetadata(env),
     fetchEumetsatCloudMetadata(env),
-  ]);
+  ]));
 
   return jsonResponse(
     {
@@ -538,8 +457,11 @@ async function handleSearch(url) {
 
 async function handleSatelliteList(url, env) {
   assertDb(env);
-  await ensureSatelliteTable(env);
-  const stored = await env.DB.prepare("SELECT product, time FROM satellite_frames ORDER BY time").all();
+  // About 1,000 rows, so it is shared between visitors for a minute.
+  const stored = await remember("satellite-list", 60_000, async () => {
+    await ensureSatelliteTable(env);
+    return env.DB.prepare("SELECT product, time FROM satellite_frames ORDER BY time").all();
+  });
   const frames = {};
   for (const row of stored.results || []) (frames[row.product] ||= []).push(row.time);
   const times = Object.fromEntries(Object.entries(frames).map(([id, list]) => [id, list[list.length - 1]]));
@@ -1246,30 +1168,17 @@ async function fetchPmdRadarFfd() {
   };
 }
 
-function normalizeStrike(raw, index, sourceDate) {
-  if (!raw || typeof raw !== "object") {
-    return null;
-  }
-
-  const lat = Number(raw.lat ?? raw.latitude);
-  const lon = Number(raw.lon ?? raw.lng ?? raw.long ?? raw.longitude);
-  const timestamp = String(raw.timestamp ?? raw.time ?? raw.createdAt ?? "").trim();
-  const date = parseApiTimestamp(timestamp);
-
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !timestamp || Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  const timestampMs = date.getTime();
-  return {
-    id: String(raw.id ?? `${timestampMs}:${lat.toFixed(4)}:${lon.toFixed(4)}:${index}`),
-    lat,
-    lon,
-    timestamp,
-    timestampMs,
-    sourceDate,
-    rawJson: JSON.stringify(raw),
-  };
+// → [lat, lon, epochMs], or null when the record is unusable.
+function normalizeStrike(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const [lat, lon, timestampMs] = Array.isArray(raw)
+    ? raw.map(Number)
+    : [
+      Number(raw.lat ?? raw.latitude),
+      Number(raw.lon ?? raw.lng ?? raw.long ?? raw.longitude),
+      parseApiTimestamp(String(raw.timestamp ?? raw.time ?? raw.createdAt ?? "").trim()).getTime(),
+    ];
+  return [lat, lon, timestampMs].every(Number.isFinite) ? [lat, lon, timestampMs] : null;
 }
 
 function parseApiTimestamp(timestamp) {
@@ -1282,15 +1191,6 @@ function assertDb(env) {
   if (!env.DB) {
     throw new Error("DB binding is missing.");
   }
-}
-
-function getRefreshIntervalSeconds(env) {
-  return clampNumber(
-    Number(env.REFRESH_INTERVAL_SECONDS || DEFAULT_REFRESH_INTERVAL_SECONDS),
-    10,
-    3600,
-    DEFAULT_REFRESH_INTERVAL_SECONDS,
-  );
 }
 
 function getAggregateLimit(env) {

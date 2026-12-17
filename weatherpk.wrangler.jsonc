@@ -1,0 +1,14 @@
+// weatherpk.com: static files on Cloudflare Workers, in the mashhood2717 account (it owns the domain).
+// Published by deploy.ps1. This is only the website; the backend worker is in worker/.
+{
+  "name": "weatherpk",
+  "account_id": "6c8e757f437498dc32b4a9d311b92af7",
+  "compatibility_date": "2026-12-10",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "routes": [
+    { "pattern": "weatherpk.com", "custom_domain": true },
+    { "pattern": "www.weatherpk.com", "custom_domain": true }
+  ]
+}

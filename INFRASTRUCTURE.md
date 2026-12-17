@@ -150,8 +150,7 @@ Make a new one the same way and paste it into the secret.
 - **Hosting:** Cloudflare Pages project **`wapk`**, account mashhood.droid.
 - **Address:** https://wapk.pages.dev
 - **Type:** static files only. No build step, no framework. Leaflet 1.9.4 for the map.
-- **The fifteen files that get deployed:** `index.html, app.js, effects.js, icons.js, forecast.js, radar.js, views.js,
-  styles.css, radar.css, weather-logic.js, health.js, borders.json, pointforecast.js, wapk-logo.png, imdradar.js`. **Nothing else.**
+- **The files that get deployed:** the list at the top of `deploy.ps1`. **Nothing else.**
 
 ### Screens
 
@@ -385,7 +384,6 @@ Small JSON file. The map always reads this first (cached 5 minutes). Example par
 | Route | Returns | Used by |
 |---|---|---|
 | `GET /api/strikes` | Lightning strikes in Pakistan (last 24 h) | WAPK Maps |
-| `GET /api/refresh` | Forces a strike refresh | — |
 | `GET /api/search` | Place search | Lightning Weather X |
 | `GET /api/weather-layers` | Old EUMETSAT layer list | **Lightning Weather X — keep it** |
 | `GET /api/pmd-radar` | PMD radar list (manifest), cached 2 min | WAPK Maps |
@@ -394,9 +392,12 @@ Small JSON file. The map always reads this first (cached 5 minutes). Example par
 | `GET /api/satellite` | Satellite products, their stored times (`frames`) and image addresses | WAPK Maps |
 | `GET /api/satellite/<product>?t=<time>` | One stored satellite image (cached 1 day in browsers) | WAPK Maps |
 
+**Request limits** (per visitor address, `ratelimits` in `wrangler.jsonc`): 1,000 a minute, and 60 a minute for
+`/api/search`. Over the limit the answer is `429`. There is no public refresh address; only the cron refreshes the strikes.
+
 ### Every 5 minutes the cron does
 
-1. **Lightning:** fetch the lightning-alerts `/buffer`, keep strikes inside Pakistan from the last 24 h, store in D1.
+1. **Lightning:** fetch the lightning-alerts `/buffer`, merge strikes inside Pakistan into the 24-hour snapshot (`strike_snapshot`).
 2. **Satellite:** fetch up to **6** images (3 at a time) from EUMETSAT: newest first, then fill missing hourly images
    of the past 24 h; delete images older than 24 h.
 4. **Fires:** if the snapshot is more than **30 minutes** old, download the 4 FIRMS 7-day files (≈ 3.2 MB), keep fires inside the
@@ -408,7 +409,8 @@ Small JSON file. The map always reads this first (cached 5 minutes). Example par
 
 | Table | Holds |
 |---|---|
-| `strikes` | One row per strike (id, lat, lon, timestamp, raw JSON) |
+| `strike_snapshot` | Two rows: `strikes` (all strikes of the last 24 h as `[lat, lon, epochMs]`) and `default` (the finished answer the sites ask for). A visit reads one row. |
+| `strikes` | **Old, unused** since 17 Dec 2026 (one row per strike, with duplicates). Read once when the snapshot was first built. |
 | `ingest_runs` | A log of each strike refresh |
 | `satellite_frames` | Satellite images: product, time, image bytes (key = product + time) |
 | `fire_snapshot` | One row (`id = 'latest'`): `fetched_at` + JSON of all fires of the last 72 h (≈ 0.5–0.8 MB; D1's row limit is 2 MB) |
@@ -853,23 +855,32 @@ place labels (390) → Leaflet overlays (400) → fires (410) → markers.
 
 ### A. The website
 
-```bash
-# 1. Check the account
-npx wrangler whoami          # must say Mashhood.droid@gmail.com's Account
+The website is called **WeatherPK** (renamed from WAPK on 17 Dec 2026) and its address is **https://weatherpk.com**.
+The domain is registered in the **mashhood2717** Cloudflare account, so `weatherpk.com` is served by the Worker
+`weatherpk` there (static files only, set up in `weatherpk.wrangler.jsonc`). The same files also go to the project `wapk` (Mashhood.droid), because the Flutter app embeds the
+map from `https://wapk.pages.dev`; keep it working. `deploy.ps1` publishes both. Internal names (`window.Wapk…`, `wapk.*` storage keys) were kept so visitors keep their saved settings.
 
-# 2. Copy ONLY the fifteen site files into an empty folder (never deploy the project folder itself)
-mkdir C:\temp\wapk-dist
-copy index.html app.js effects.js icons.js forecast.js radar.js views.js styles.css radar.css weather-logic.js health.js borders.json pointforecast.js wapk-logo.png imdradar.js C:\temp\wapk-dist\
+First time only (other projects on the PC keep their own Cloudflare sign-in):
 
-# 3. Deploy
-npx wrangler pages deploy C:\temp\wapk-dist --project-name wapk --branch main
+```powershell
+npx wrangler@4 auth create weatherpk-app          # sign in as Mashhood.droid@gmail.com
+npx wrangler@4 auth create weatherpk   # sign in as mashhood2717
 ```
 
-**To test before going live:** use `--branch health-preview` (or any name) instead of `--branch main`. You get a private
-preview address like `https://health-preview.wapk.pages.dev`; the live site is untouched until you deploy `main`.
+Then:
+
+```powershell
+.\deploy.ps1 -Preview     # test copy at https://test.wapk.pages.dev, live site untouched
+.\deploy.ps1              # both live sites
+```
+
+`deploy.ps1` checks the account and uploads only the files in its list. **Add any new site file to that list.**
 
 **Before deploying a change:** bump the `?v=` number of every changed JS/CSS file in `index.html`
-(e.g. `forecast.js?v=20261025-36` → `-37`). Otherwise browsers keep the old file.
+(and `styles.css` / `pages.css` in `about.html`, `privacy.html`, `terms.html`, `404.html`). Otherwise browsers keep the old file.
+
+The footer is repeated in all five HTML files. If the data sources or outside services change, update `about.html` and
+`privacy.html` too.
 
 ### B. The map data
 
@@ -890,7 +901,7 @@ Build locally with temp files on D: (C: is nearly full) — set `TEMP` and `TMP`
 
 ```bash
 cd "D:\Test Weather webapp\worker"
-npx wrangler deploy
+npx wrangler@4 deploy --profile weatherpk-app   # the Mashhood.droid sign-in, see A
 # then commit and push the change
 ```
 
@@ -967,7 +978,7 @@ Open https://lightning-weatherx-pk-api.mashhood-droid.workers.dev/api/fires → 
 
 ## 20. Rules and gotchas to never forget
 
-1. **Deploy only the fifteen site files**, never the whole project folder (`.openai/` and `test.txt` are private).
+1. **Deploy with `deploy.ps1`** (it uploads only the listed site files), never the whole project folder (`.openai/` and `test.txt` are private).
 2. **Always check `npx wrangler whoami`** shows mashhood.droid before deploying.
 3. **Bump `?v=`** in `index.html` for every changed JS/CSS file.
 4. **Bump `FORMAT_VERSION`** for any change to map fields, encodings or steps.

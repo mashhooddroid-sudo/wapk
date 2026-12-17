@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050d20">
+  <script>
+    try { const saved = JSON.parse(localStorage.getItem('atmos.preferences.v1') || '{}'); if (saved?.theme === 'light') document.documentElement.dataset.theme = 'light'; } catch { /* dark is the default */ }
+  </script>
+  <meta name="description" content="What information WeatherPK uses, where it goes, and the choices you have.">
+  <title>Privacy policy | WeatherPK</title>
+  <link rel="canonical" href="https://weatherpk.com/privacy">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WeatherPK">
+  <meta property="og:title" content="Privacy policy | WeatherPK">
+  <meta property="og:description" content="What information WeatherPK uses, where it goes, and the choices you have.">
+  <meta property="og:url" content="https://weatherpk.com/privacy">
+  <meta property="og:image" content="https://weatherpk.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=20261217-51">
+  <link rel="stylesheet" href="/pages.css?v=20261217-1">
+</head>
+<body class="info-page">
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="info-header">
+    <a class="info-brand" href="/" aria-label="WeatherPK, home"><img src="/favicon.svg" alt="" width="32" height="32">Weather<b>PK</b></a>
+    <a class="info-back" href="/">Open the forecast</a>
+  </header>
+  <main id="content" class="info-content">
+    <h1>Privacy policy</h1>
+    <p class="info-date">Effective 17 December 2026</p>
+    <p class="info-lead">WeatherPK has no user accounts and no advertising, and it does not sell personal information. Your location is used to show your local weather.</p>
+
+    <h2>Your location</h2>
+    <p>Your browser asks for permission before sharing your precise location. If you allow it, your coordinates are sent to the services that return your forecast, air quality and place name. On later visits, the site uses your location again for as long as the permission stays on.</p>
+    <p>If you do not allow it, the site may estimate your city from your internet (IP) address, using BigDataCloud. You can always search for a city instead, and you can turn off location access in your browser settings.</p>
+    <p>We do not keep a history of visitors' locations.</p>
+
+    <h2>What is saved on your device</h2>
+    <p>The site saves your settings in your browser's local storage: your last place, saved cities, temperature unit, theme, outlook language and map choices. They stay on your device until you clear this site's data in your browser. WeatherPK does not set advertising or tracking cookies.</p>
+
+    <h2>Services the site connects to</h2>
+    <p>To show weather and maps, your browser connects to the services below. Like any website you visit, they receive your IP address and basic browser details. Some also receive the place you are viewing or searching for. Each handles that information under its own privacy policy.</p>
+    <table>
+      <thead><tr><th scope="col">Service</th><th scope="col">Used for</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Cloudflare</th><td>Hosting the website and our weather data service</td></tr>
+        <tr><th scope="row">Open-Meteo</th><td>Forecasts, air quality and city search</td></tr>
+        <tr><th scope="row">BigDataCloud</th><td>Finding the name of your location, or estimating it from your IP address</td></tr>
+        <tr><th scope="row">Travel Weather API</th><td>Airport observations</td></tr>
+        <tr><th scope="row">OpenStreetMap, Esri and Amazon Web Services</th><td>Map images, map search and terrain</td></tr>
+        <tr><th scope="row">Pakistan Meteorological Department</th><td>Radar images</td></tr>
+        <tr><th scope="row">Railway</th><td>Hosting the backup lightning feed</td></tr>
+        <tr><th scope="row">Google Fonts and unpkg</th><td>Fonts and map software</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Technical logs</h2>
+    <p>Cloudflare and our data service may keep short-term technical logs of requests, which can include IP addresses. These are used to keep the site secure and working.</p>
+
+    <h2>If you email us</h2>
+    <p>We use your email address and message only to reply and to deal with your request. You can ask us to delete the conversation.</p>
+
+    <h2>Changes and contact</h2>
+    <p>If this policy changes, the new version will be posted here with a new date. For privacy questions, email <a href="mailto:info@weatherpk.com">info@weatherpk.com</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-top">
+      <div class="site-footer-about">
+        <a class="site-footer-brand" href="/#overview">Weather<b>PK</b></a>
+        <p>Forecasts, radar, lightning and air quality for Pakistan, in one place.</p>
+      </div>
+      <nav aria-label="Weather"><h2>Weather</h2><a href="/#overview">Forecast</a><a href="/#mapsView">Weather map</a><a href="/#outlookView">7-day outlook</a><a href="/#healthView">Health</a></nav>
+      <nav aria-label="Company"><h2>WeatherPK</h2><a href="/about">About</a><a href="/about#data-sources">Data sources</a><a href="mailto:info@weatherpk.com">Contact</a></nav>
+      <nav aria-label="Legal"><h2>Legal</h2><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></nav>
+    </div>
+    <p class="site-footer-notice">WeatherPK is an independent service, not an official warning service. For official warnings, follow the <a href="https://weather.gov.pk/" target="_blank" rel="noopener noreferrer">Pakistan Meteorological Department</a> and your local disaster management authority.</p>
+    <p class="site-footer-legal">© 2026 WeatherPK. All rights reserved. Weather data and maps belong to their respective providers.</p>
+  </footer>
+</body>
+</html>

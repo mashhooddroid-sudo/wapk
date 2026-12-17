@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050d20">
+  <script>
+    try { const saved = JSON.parse(localStorage.getItem('atmos.preferences.v1') || '{}'); if (saved?.theme === 'light') document.documentElement.dataset.theme = 'light'; } catch { /* dark is the default */ }
+  </script>
+  <meta name="description" content="What WeatherPK is, where its weather data comes from, and how to contact us.">
+  <title>About | WeatherPK</title>
+  <link rel="canonical" href="https://weatherpk.com/about">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WeatherPK">
+  <meta property="og:title" content="About | WeatherPK">
+  <meta property="og:description" content="What WeatherPK is, where its weather data comes from, and how to contact us.">
+  <meta property="og:url" content="https://weatherpk.com/about">
+  <meta property="og:image" content="https://weatherpk.com/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=20261217-51">
+  <link rel="stylesheet" href="/pages.css?v=20261217-1">
+</head>
+<body class="info-page">
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="info-header">
+    <a class="info-brand" href="/" aria-label="WeatherPK, home"><img src="/favicon.svg" alt="" width="32" height="32">Weather<b>PK</b></a>
+    <a class="info-back" href="/">Open the forecast</a>
+  </header>
+  <main id="content" class="info-content">
+    <h1>About WeatherPK</h1>
+    <p class="info-lead">WeatherPK brings the weather information people in Pakistan need into one website: forecasts, radar, lightning, satellite, airport observations, air quality and health alerts.</p>
+
+    <h2>What you can do here</h2>
+    <ul>
+      <li>See current conditions, the next 24 hours and the week ahead for any city.</li>
+      <li>Follow rain radar, lightning, satellite images and active fires on the <a href="/#mapsView">weather map</a>.</li>
+      <li>Read a 7-day outlook for each region of Pakistan in <a href="/#outlookView">English and Urdu</a>.</li>
+      <li>Check air quality, pollen, heat and seasonal disease risk on the <a href="/#healthView">health page</a>.</li>
+    </ul>
+
+    <h2>How the forecasts are made</h2>
+    <p>Forecasts are based mainly on the ECMWF IFS global weather model. WeatherPK adds its own rules for thunderstorms, hail, fog and snow. Where a recent report from a nearby airport is available, it is used for current conditions.</p>
+    <p>The text of the 7-day outlook is written by AI from this forecast data. The tables beside it come directly from the data.</p>
+
+    <h2 id="data-sources">Data sources</h2>
+    <p>WeatherPK depends on the work of these organisations. Being listed here does not mean they endorse WeatherPK.</p>
+    <table>
+      <thead><tr><th scope="col">What you see</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">City forecasts</th><td><a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), using ECMWF IFS and other models</td></tr>
+        <tr><th scope="row">Forecast map layers</th><td>Contains modified Copernicus/ECMWF open data, © <a href="https://www.ecmwf.int/">ECMWF</a> (CC BY 4.0)</td></tr>
+        <tr><th scope="row">Radar</th><td>Pakistan Meteorological Department; India Meteorological Department for the border region</td></tr>
+        <tr><th scope="row">Satellite images</th><td>© <a href="https://www.eumetsat.int/">EUMETSAT</a></td></tr>
+        <tr><th scope="row">Air quality</th><td>Copernicus Atmosphere Monitoring Service (CAMS), through Open-Meteo</td></tr>
+        <tr><th scope="row">Pollen</th><td>Pakistan Meteorological Department</td></tr>
+        <tr><th scope="row">Active fires</th><td>NASA FIRMS</td></tr>
+        <tr><th scope="row">Airport observations</th><td>METAR reports, through Travel Weather API</td></tr>
+        <tr><th scope="row">Maps and borders</th><td>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, Esri, Natural Earth</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Contact</h2>
+    <p>For questions, corrections or data concerns, email <a href="mailto:info@weatherpk.com">info@weatherpk.com</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="site-footer-top">
+      <div class="site-footer-about">
+        <a class="site-footer-brand" href="/#overview">Weather<b>PK</b></a>
+        <p>Forecasts, radar, lightning and air quality for Pakistan, in one place.</p>
+      </div>
+      <nav aria-label="Weather"><h2>Weather</h2><a href="/#overview">Forecast</a><a href="/#mapsView">Weather map</a><a href="/#outlookView">7-day outlook</a><a href="/#healthView">Health</a></nav>
+      <nav aria-label="Company"><h2>WeatherPK</h2><a href="/about">About</a><a href="/about#data-sources">Data sources</a><a href="mailto:info@weatherpk.com">Contact</a></nav>
+      <nav aria-label="Legal"><h2>Legal</h2><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></nav>
+    </div>
+    <p class="site-footer-notice">WeatherPK is an independent service, not an official warning service. For official warnings, follow the <a href="https://weather.gov.pk/" target="_blank" rel="noopener noreferrer">Pakistan Meteorological Department</a> and your local disaster management authority.</p>
+    <p class="site-footer-legal">© 2026 WeatherPK. All rights reserved. Weather data and maps belong to their respective providers.</p>
+  </footer>
+</body>
+</html>
