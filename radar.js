@@ -2055,10 +2055,25 @@
       });
       marker.on("click", () => openStationPopup(station));
       state.stationLayer.addLayer(marker);
+      if (raining) {
+        const rain = L.marker([station.lat, station.lon], {
+          pane: "stations",
+          keyboard: false,
+          title: `${station.name}: raining ${station.rainRate} mm/h`,
+          icon: L.divIcon({ className: "station-rain-marker", html: rainBadgeHtml(), iconSize: [26, 26], iconAnchor: [13, 30] }),
+        });
+        rain.on("click", () => openStationPopup(station));
+        state.stationLayer.addLayer(rain);
+      }
     });
     els.stationsNote.hidden = false;
     els.stationsNote.textContent = stations.length ? `${stations.length.toLocaleString()} reporting now` : "No station readings right now";
     renderStationLabels();
+  }
+
+  // A small cloud with falling drops (animated in radar.css; still when the visitor prefers less motion).
+  function rainBadgeHtml() {
+    return '<span class="station-rain" aria-hidden="true"><svg viewBox="0 0 24 16"><path d="M6.5 14a4.5 4.5 0 0 1-.7-8.9A6.2 6.2 0 0 1 17.8 4.2a4.9 4.9 0 0 1 .2 9.8Z"/></svg><i></i><i></i><i></i></span>';
   }
 
   function renderStationLabels() {
@@ -2161,15 +2176,33 @@
       text.className = "map-station-name";
       const strong = document.createElement("strong");
       strong.textContent = place.trim();
+      if (station.rainRate > 0.2) strong.insertAdjacentHTML("beforeend", rainBadgeHtml());
       const small = document.createElement("small");
-      const facts = [];
-      if (area.length) facts.push(area.join(",").trim());
-      if (station.rainRate > 0.2) facts.push(`raining ${station.rainRate} mm/h`);
-      else if (station.rainToday > 0 && els.stationSort.value !== "rain") facts.push(`${station.rainToday} mm today`);
-      if (els.stationSort.value === "wind" && Number.isFinite(station.wind)) facts.push(`${Math.round(station.wind)} km/h${station.gust > station.wind ? `, gusts ${Math.round(station.gust)}` : ""}`);
-      facts.push(formatAge(station.at));
-      small.textContent = facts.join(" · ");
+      small.textContent = [area.join(",").trim(), formatAge(station.at)].filter(Boolean).join(" · ");
+      // Rain and wind on every row.
+      const readings = document.createElement("span");
+      readings.className = "map-station-readings";
+      const reading = (iconName, label, value, className = "") => {
+        const chip = document.createElement("span");
+        chip.className = `map-station-reading ${className}`.trim();
+        chip.title = label;
+        chip.innerHTML = window.AtmosIcons?.ui(iconName) || "";
+        chip.append(value);
+        readings.append(chip);
+      };
+      const raining = station.rainRate > 0.2;
+      if (Number.isFinite(station.rainToday) || raining) {
+        reading("droplet", raining ? "Rain today, and the rate right now" : "Rain today",
+          `${station.rainToday ?? 0} mm${raining ? ` · ${station.rainRate} mm/h now` : ""}`, raining || station.rainToday > 0 ? "is-wet" : "");
+      }
+      if (Number.isFinite(station.wind)) {
+        const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+        const dir = Number.isFinite(station.windDir) && station.wind >= 1 ? `${compass[Math.round(station.windDir / 45) % 8]} ` : "";
+        reading("wind", "Wind, and the strongest gust in the last 10 minutes",
+          station.wind < 1 && !(station.gust >= 5) ? "Calm" : `${dir}${Math.round(station.wind)} km/h${station.gust > station.wind ? `, gusts ${Math.round(station.gust)}` : ""}`);
+      }
       text.append(strong, small);
+      if (readings.childElementCount) text.append(readings);
       const value = document.createElement("span");
       value.className = "map-station-value";
       if (els.stationSort.value === "rain" || els.stationSort.value === "raining" || !Number.isFinite(station.temp)) {

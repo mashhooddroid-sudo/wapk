@@ -482,3 +482,20 @@
   .map-stations { top: 56px; left: 8px; right: 8px; bottom: 66px; width: auto; z-index: 25; }
   .map-stage.is-stations-open .map-legend, .map-stage.is-stations-open .map-dimension { display: none; }
 }
+
+/* Stations catching rain right now: a cloud with falling drops (map and list). */
+.station-rain-marker { background: none; border: 0; }
+.station-rain { position: relative; display: inline-block; width: 26px; height: 26px; vertical-align: middle; filter: drop-shadow(0 1px 2px #0007); }
+.station-rain svg { position: absolute; left: 1px; top: 0; width: 24px; height: 16px; fill: #e9f2ff; stroke: #2f6fdc; stroke-width: 1.4; }
+.station-rain i { position: absolute; top: 15px; width: 2px; height: 6px; border-radius: 1px; background: #2f7df6; animation: station-drop .9s linear infinite; }
+.station-rain i:nth-child(2) { left: 7px; }
+.station-rain i:nth-child(3) { left: 12px; animation-delay: .3s; }
+.station-rain i:nth-child(4) { left: 17px; animation-delay: .6s; }
+@keyframes station-drop { 0% { transform: translateY(-2px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .station-rain i { animation: none; opacity: 1; transform: translateY(2px); } }
+.map-station-name strong .station-rain { width: 22px; height: 20px; margin: -4px 0 -2px 6px; transform: scale(.82); transform-origin: left center; }
+.map-station-readings { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }
+.map-station-reading { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.map-station-reading svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.map-station-reading.is-wet { color: #2f7df6; }
+.station-rain-marker .station-rain { transform: scale(1.35); transform-origin: 50% 100%; }
