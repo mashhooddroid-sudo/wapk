@@ -73,6 +73,17 @@ def main(source):
     out = Path(__file__).resolve().parent.parent / 'stations-worker' / 'regions.json'
     out.write_text(json.dumps(regions, separators=(',', ':')), encoding='utf-8')
     print(f'{len(regions)} regions -> {out}')
+    # The station temperature layer is clipped to where the stations are: Pakistan, Jammu & Kashmir, Ladakh and
+    # East Punjab. Coarser rings (about 2 km) as [lat, lon, ...] for the browser.
+    area = []
+    for region in regions:
+        if region['country'] in ('Pakistan', 'Jammu & Kashmir') or (region['country'] == 'India' and region['name'] == 'Punjab'):
+            for ring in region['rings']:
+                points = simplify([(ring[i], ring[i + 1]) for i in range(0, len(ring), 2)], 0.02)
+                area.append([value for lon, lat in points for value in (round(lat, 2), round(lon, 2))])
+    clip = Path(__file__).resolve().parent.parent / 'station-area.json'
+    clip.write_text(json.dumps(area, separators=(',', ':')), encoding='utf-8')
+    print(f'{len(area)} rings -> {clip}')
 
 
 if __name__ == '__main__':

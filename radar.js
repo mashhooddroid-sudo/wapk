@@ -2236,7 +2236,7 @@
   // ── Station temperature map ───────────────────────────────────────────────
   // Each station's temperature is brought to sea level (6.5 °C per km of height), spread between stations
   // by inverse-distance weighting, then brought back to the ground's height at every point, so hills come out
-  // cooler than the valleys around them. Areas more than about 60 km from any station stay clear.
+  // cooler than the valleys around them. Shown only over the stations' area, fading where they are very sparse.
   const STATION_TEMP_AREA = { south: 23, north: 37.5, west: 60.5, east: 79.5 };
   const ELEVATION_GRID = { file: "elevation.bin?v=1", south: 23, north: 37.5, west: 60.5, east: 79.5, step: 0.1 };
   const LAPSE_PER_M = 0.0065;
@@ -2256,6 +2256,16 @@
       console.warn("Ground heights unavailable; station temperatures are spread without them.", error);
     }
     return state.elevation;
+  }
+
+  async function loadStationArea() {
+    if (state.stationArea !== undefined) return state.stationArea;
+    state.stationArea = null;
+    try {
+      const response = await fetch("station-area.json?v=1");
+      if (response.ok) state.stationArea = await response.json();
+    } catch { /* Without the outline the layer is not clipped. */ }
+    return state.stationArea;
   }
 
   function groundAt(lat, lon) {
@@ -2282,16 +2292,36 @@
     if (state.stationTempOverlay && state.stationTempKey === key) return;
     state.stationTempKey = key;
 
-    // Stations sorted into 1° boxes, so each pixel only looks at the ones nearby.
+    // Two-pass (Barnes) analysis at sea level: a broad pass (about 150 km) fills the whole area smoothly, then a
+    // local pass (about 35 km) adds what each station measured over and above it. No circles around single
+    // stations, and the ground height shapes the result. Clipped to the stations' area at the end.
+    const points = stations.map((s) => ({ lat: s.lat, lon: s.lon, sea: s.temp + LAPSE_PER_M * groundAt(s.lat, s.lon), cos: Math.cos((s.lat * Math.PI) / 180) }));
+    const BROAD = 2 * 150 * 150, LOCAL = 2 * 35 * 35;
+    const dist2 = (p, lat, lon) => { const dx = (p.lon - lon) * 111.32 * p.cos, dy = (p.lat - lat) * 110.57; return dx * dx + dy * dy; };
+    const broadAt = (lat, lon) => {
+      let sum = 0, weights = 0;
+      for (const p of points) { const d2 = dist2(p, lat, lon); if (d2 > 450 * 450) continue; const w = Math.exp(-d2 / BROAD); sum += w * p.sea; weights += w; }
+      return { value: weights ? sum / weights : NaN, weights };
+    };
+    points.forEach((p) => { p.left = p.sea - broadAt(p.lat, p.lon).value; });
+    // The broad pass on a coarse 0.25° grid, then read smoothly for each pixel.
+    const a = STATION_TEMP_AREA, G = 0.25;
+    const gRows = Math.round((a.north - a.south) / G) + 1, gCols = Math.round((a.east - a.west) / G) + 1;
+    const broad = new Float32Array(gRows * gCols), cover = new Float32Array(gRows * gCols);
+    for (let r = 0; r < gRows; r++) for (let c = 0; c < gCols; c++) {
+      const { value, weights } = broadAt(a.north - r * G, a.west + c * G);
+      broad[r * gCols + c] = value; cover[r * gCols + c] = weights;
+    }
+    const grid = (array, lat, lon) => {
+      const r = Math.min(gRows - 1.001, Math.max(0, (a.north - lat) / G)), c = Math.min(gCols - 1.001, Math.max(0, (lon - a.west) / G));
+      const r0 = Math.floor(r), c0 = Math.floor(c), fr = r - r0, fc = c - c0, k = r0 * gCols + c0;
+      return (array[k] * (1 - fc) + array[k + 1] * fc) * (1 - fr) + (array[k + gCols] * (1 - fc) + array[k + gCols + 1] * fc) * fr;
+    };
+    // Stations in 1° boxes for the local pass.
     const boxes = new Map();
-    stations.forEach((s) => {
-      const k = `${Math.floor(s.lat)},${Math.floor(s.lon)}`;
-      if (!boxes.has(k)) boxes.set(k, []);
-      boxes.get(k).push({ lat: s.lat, lon: s.lon, sea: s.temp + LAPSE_PER_M * groundAt(s.lat, s.lon), cos: Math.cos((s.lat * Math.PI) / 180) });
-    });
-    const a = STATION_TEMP_AREA;
+    points.forEach((p) => { const k = `${Math.floor(p.lat)},${Math.floor(p.lon)}`; if (!boxes.has(k)) boxes.set(k, []); boxes.get(k).push(p); });
     const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-    const width = 420, height = Math.round(width * (merc(a.north) - merc(a.south)) / (((a.east - a.west) * Math.PI) / 180));
+    const width = 480, height = Math.round(width * (merc(a.north) - merc(a.south)) / (((a.east - a.west) * Math.PI) / 180));
     const canvas = document.createElement("canvas");
     canvas.width = width; canvas.height = height;
     const ctx = canvas.getContext("2d");
@@ -2303,6 +2333,8 @@
       if (!colourCache.has(k)) { const hex = stationColour(k / 4); colourCache.set(k, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))); }
       return colourCache.get(k);
     };
+    const toY = (lat) => ((merc(a.north) - merc(lat)) / (merc(a.north) - merc(a.south))) * height;
+    const toX = (lon) => ((lon - a.west) / (a.east - a.west)) * width;
     for (let y = 0; y < height; y++) {
       const m = merc(a.north) - ((y + 0.5) / height) * (merc(a.north) - merc(a.south));
       const lat = (Math.atan(Math.sinh(m)) * 180) / Math.PI;
@@ -2310,28 +2342,35 @@
       for (let bl = Math.floor(lat) - 1; bl <= Math.floor(lat) + 1; bl++) {
         for (let bo = Math.floor(a.west) - 1; bo <= Math.ceil(a.east); bo++) { const list = boxes.get(`${bl},${bo}`); if (list) near.push(...list); }
       }
-      if (!near.length) continue;
       for (let x = 0; x < width; x++) {
         const lon = a.west + ((x + 0.5) / width) * (a.east - a.west);
-        let sum = 0, weights = 0, nearest = Infinity;
-        for (const s of near) {
-          const dx = (s.lon - lon) * 111.32 * s.cos, dy = (s.lat - lat) * 110.57;
-          const d2 = dx * dx + dy * dy;
-          if (d2 > 4900) continue; // 70 km
-          if (d2 < nearest) nearest = d2;
-          const w = 1 / Math.max(d2, 1);
-          sum += w * s.sea; weights += w;
-        }
-        if (!weights) continue;
-        const d = Math.sqrt(nearest);
-        const fade = d <= 20 ? 1 : d >= 60 ? 0 : (60 - d) / 40;
-        if (!fade) continue;
-        const [r, g, b] = rgb(sum / weights - LAPSE_PER_M * groundAt(lat, lon));
+        const base = grid(broad, lat, lon);
+        if (!Number.isFinite(base)) continue;
+        let sum = 0, weights = 0;
+        for (const p of near) { const d2 = dist2(p, lat, lon); if (d2 > 105 * 105) continue; const w = Math.exp(-d2 / LOCAL); sum += w * p.left; weights += w; }
+        const sea = base + sum / (weights + 0.35);
+        // Fade only where even the broad pass has little to go on (far from every station).
+        const alpha = Math.min(1, grid(cover, lat, lon) / 0.6);
+        if (alpha < 0.02) continue;
+        const [r, g, b] = rgb(sea - LAPSE_PER_M * groundAt(lat, lon));
         const i = (y * width + x) * 4;
-        px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = Math.round(fade * 205);
+        px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = Math.round(alpha * 215);
       }
     }
     ctx.putImageData(image, 0, 0);
+    // Keep only the stations' area (Pakistan, Kashmir, Ladakh, East Punjab).
+    const area = await loadStationArea();
+    if (area) {
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.beginPath();
+      area.forEach((ring) => {
+        for (let i = 0; i < ring.length; i += 2) (i ? ctx.lineTo : ctx.moveTo).call(ctx, toX(ring[i + 1]), toY(ring[i]));
+        ctx.closePath();
+      });
+      ctx.fillStyle = "#000";
+      ctx.fill("nonzero");
+      ctx.globalCompositeOperation = "source-over";
+    }
     const url = canvas.toDataURL("image/png");
     if (!els.stationTempToggle.checked) return;
     const bounds = [[a.south, a.west], [a.north, a.east]];
