@@ -2,7 +2,7 @@
 .info-page { display: flex; flex-direction: column; min-height: 100vh; font-size: 16px; }
 .info-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 38px; border-bottom: 1px solid var(--line); }
 .info-brand { display: flex; align-items: center; font: 800 21px 'Hanken Grotesk', sans-serif; letter-spacing: -.7px; }
-.info-brand img { margin-right: 10px; }
+.info-brand img { height: 32px; width: auto; margin-right: 10px; }
 .info-brand b { color: var(--accent); font-weight: inherit; }
 .info-back { padding: 9px 15px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .info-back:hover { background: var(--hover); }
@@ -22,7 +22,7 @@
 @media (max-width: 760px) {
   .info-header { padding: 15px 16px; gap: 10px; }
   .info-brand { font-size: 18px; }
-  .info-brand img { width: 28px; height: 28px; margin-right: 8px; }
+  .info-brand img { width: auto; height: 28px; margin-right: 8px; }
   .info-back { padding: 8px 11px; font-size: 13px; }
   .info-content { padding: 34px 16px 52px; }
   .info-content h1 { font-size: 30px; }

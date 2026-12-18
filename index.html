@@ -20,14 +20,14 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="/favicon.ico" sizes="32x32">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@200..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261218-1">
+  <link rel="stylesheet" href="styles.css?v=20261218-3">
   <link rel="stylesheet" href="radar.css?v=20261218-2">
 </head>
 <body>
@@ -36,7 +36,7 @@
 
   <div class="app-shell">
     <header id="topbar" class="topbar">
-      <a class="brand" href="#overview" aria-label="WeatherPK, home">WeatherPK</a>
+      <a class="brand" href="#overview" aria-label="WeatherPK, home"><img class="brand-logo" src="/logo.png" alt="" width="43" height="32"><span>WeatherPK</span></a>
       <nav class="nav-links" aria-label="Main">
         <a class="nav-link active" href="#overview">Forecast</a>
         <a class="nav-link" href="#mapsView">Live map</a>
@@ -171,7 +171,7 @@
         <div id="radarMap" class="radar-map" role="region" aria-label="Weather map. Use arrow keys to pan and plus or minus to zoom." tabindex="0"></div>
 
         <div class="map-corner map-corner-left">
-          <a id="mapBrand" class="map-brand" href="#overview" title="WeatherPK · back to the weather"><img src="wapk-logo.png" alt="" width="44" height="32"><span class="map-brand-text">Weather<b>PK</b></span></a>
+          <a id="mapBrand" class="map-brand" href="#overview" title="WeatherPK · back to the weather"><img src="logo.png" alt="" width="43" height="32"><span class="map-brand-text">Weather<b>PK</b></span></a>
           <button id="mapPanelButton" class="map-chip map-chip-icon" type="button" aria-expanded="false" aria-controls="mapPanel" title="Map settings"><span data-icon="sliders"></span><span class="radar-sr-only">Settings</span></button>
           <button id="radarFullscreenButton" class="map-chip map-chip-icon" type="button" aria-label="Enter fullscreen map"><span data-icon="fullscreen"></span><span id="radarFullscreenLabel" class="radar-sr-only">Fullscreen</span></button>
           <form id="mapSearchForm" class="map-search" role="search" autocomplete="off"><span data-icon="search"></span><input id="mapSearchInput" type="search" placeholder="Search location" aria-label="Search location" aria-expanded="false" aria-controls="mapSearchResults"><button id="mapLocateButton" class="map-locate" type="button" aria-label="Go to my current location" title="My location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button><div id="mapSearchResults" class="map-search-results" role="listbox" hidden></div></form>
@@ -293,7 +293,7 @@
   <footer class="site-footer">
     <div class="site-footer-top">
       <div class="site-footer-about">
-        <a class="site-footer-brand" href="/#overview">Weather<b>PK</b></a>
+        <a class="site-footer-brand" href="/#overview"><img class="brand-logo" src="/logo.png" alt="" width="43" height="32"><span>Weather<b>PK</b></span></a>
         <p>Forecasts, radar, lightning and air quality for Pakistan, in one place.</p>
       </div>
       <nav aria-label="Weather"><h2>Weather</h2><a href="/#overview">Forecast</a><a href="/#mapsView">Weather map</a><a href="/#outlookView">7-day outlook</a><a href="/#healthView">Health</a></nav>
