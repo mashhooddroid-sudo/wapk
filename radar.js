@@ -93,6 +93,14 @@
     firesToggle: document.getElementById("radarFiresToggle"),
     stationsToggle: document.getElementById("radarStationsToggle"),
     stationsNote: document.getElementById("radarStationsNote"),
+    stationListButton: document.getElementById("stationListButton"),
+    stationPanel: document.getElementById("stationPanel"),
+    stationPanelClose: document.getElementById("stationPanelClose"),
+    stationPanelCount: document.getElementById("stationPanelCount"),
+    stationPanelShow: document.getElementById("stationPanelShow"),
+    stationSearch: document.getElementById("stationSearch"),
+    stationSort: document.getElementById("stationSort"),
+    stationList: document.getElementById("stationList"),
     firesNote: document.getElementById("radarFiresNote"),
     firesWindowWrap: document.getElementById("radarFiresWindowWrap"),
     firesWindow: document.getElementById("radarFiresWindow"),
@@ -411,8 +419,8 @@
     state.stationLabels = L.layerGroup();
     els.stationsToggle.checked = readStationsPreference();
     state.map.on("zoomend moveend", renderStationLabels);
-    document.addEventListener("atmos:stations", () => renderStations());
-    document.addEventListener("atmos:unit", () => renderStationLabels());
+    document.addEventListener("atmos:stations", () => { renderStations(); renderStationList(); });
+    document.addEventListener("atmos:unit", () => { renderStationLabels(); renderStationList(); });
     if (els.stationsToggle.checked) showStations(true);
     state.strikeLayer = L.layerGroup();
     setStrikesVisible(readStrikesPreference(), false);
@@ -596,6 +604,18 @@
       saveStationsPreference(els.stationsToggle.checked);
       showStations(els.stationsToggle.checked);
     });
+    els.stationPanelShow.addEventListener("change", () => {
+      els.stationsToggle.checked = els.stationPanelShow.checked;
+      els.stationsToggle.dispatchEvent(new Event("change"));
+    });
+    els.stationListButton.addEventListener("click", () => setStationPanelOpen(els.stationPanel.hidden));
+    els.stationPanelClose.addEventListener("click", () => { setStationPanelOpen(false); els.stationListButton.focus(); });
+    els.stationPanel.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") { setStationPanelOpen(false); els.stationListButton.focus(); }
+    });
+    els.stationSearch.addEventListener("input", renderStationList);
+    els.stationSort.addEventListener("change", () => { saveStationSort(els.stationSort.value); renderStationList(); });
+    els.stationSort.value = readStationSort();
 
     els.firesWindow.addEventListener("change", () => {
       saveFiresHours(Number(els.firesWindow.value));
@@ -1607,6 +1627,8 @@
   }
 
   function setLayersOpen(open) {
+    // On phones the layer list and the station list share the screen, so one closes the other.
+    if (open && !els.stationPanel.hidden && window.matchMedia("(max-width: 880px)").matches) setStationPanelOpen(false);
     els.stage.classList.toggle("is-rail-open", open);
     els.layersButton.setAttribute("aria-expanded", String(open));
   }
@@ -1976,6 +1998,7 @@
 
   // ── WeatherPK weather stations (loaded by app.js) ─────────────────────────
   function showStations(visible) {
+    els.stationPanelShow.checked = visible;
     if (visible) {
       state.stationLayer.addTo(state.map);
       state.stationLabels.addTo(state.map);
@@ -2094,6 +2117,110 @@
     when.textContent = `Weather station · measured ${formatAge(station.at)}`;
     content.append(title, meta, when);
     L.popup({ maxWidth: 260 }).setLatLng([station.lat, station.lon]).setContent(content).openOn(state.map);
+  }
+
+  // ── Station list beside the map ───────────────────────────────────────────
+  const STATION_SORT_KEY = "wapk.stationSort";
+  const STATION_SORTS = {
+    warm: { has: (s) => Number.isFinite(s.temp), by: (a, b) => b.temp - a.temp },
+    cold: { has: (s) => Number.isFinite(s.temp), by: (a, b) => a.temp - b.temp },
+    rain: { has: (s) => Number.isFinite(s.rainToday), by: (a, b) => b.rainToday - a.rainToday || (b.rainRate || 0) - (a.rainRate || 0) },
+    raining: { has: (s) => s.rainRate > 0.2, by: (a, b) => b.rainRate - a.rainRate },
+    wind: { has: (s) => Number.isFinite(s.wind), by: (a, b) => Math.max(b.wind, b.gust || 0) - Math.max(a.wind, a.gust || 0) },
+    name: { has: () => true, by: (a, b) => a.name.localeCompare(b.name) },
+  };
+
+  function setStationPanelOpen(open) {
+    els.stationPanel.hidden = !open;
+    els.stationListButton.setAttribute("aria-expanded", String(open));
+    els.stage.classList.toggle("is-stations-open", open);
+    if (open) {
+      if (window.matchMedia("(max-width: 880px)").matches) setLayersOpen(false);
+      window.Atmos?.loadStations?.();
+      renderStationList();
+      if (!window.matchMedia("(pointer: coarse)").matches) els.stationSearch.focus();
+    }
+  }
+
+  function renderStationList() {
+    if (!els.stationList || els.stationPanel.hidden) return;
+    const sort = STATION_SORTS[els.stationSort.value] || STATION_SORTS.warm;
+    const words = els.stationSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const all = mapStations();
+    const list = all.filter(sort.has).filter((s) => words.every((word) => s.name.toLowerCase().includes(word))).sort(sort.by);
+    els.stationPanelCount.textContent = all.length ? `· ${all.length.toLocaleString()}` : "";
+    const unitF = window.Atmos?.unit === "F";
+    const temp = (c) => (unitF ? `${Math.round((c * 9) / 5 + 32)}°` : `${Math.round(c)}°`);
+    const rows = list.slice(0, 400).map((station) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "map-station-row";
+      const [place, ...area] = station.name.split(",");
+      const text = document.createElement("span");
+      text.className = "map-station-name";
+      const strong = document.createElement("strong");
+      strong.textContent = place.trim();
+      const small = document.createElement("small");
+      const facts = [];
+      if (area.length) facts.push(area.join(",").trim());
+      if (station.rainRate > 0.2) facts.push(`raining ${station.rainRate} mm/h`);
+      else if (station.rainToday > 0 && els.stationSort.value !== "rain") facts.push(`${station.rainToday} mm today`);
+      if (els.stationSort.value === "wind" && Number.isFinite(station.wind)) facts.push(`${Math.round(station.wind)} km/h${station.gust > station.wind ? `, gusts ${Math.round(station.gust)}` : ""}`);
+      facts.push(formatAge(station.at));
+      small.textContent = facts.join(" · ");
+      text.append(strong, small);
+      const value = document.createElement("span");
+      value.className = "map-station-value";
+      if (els.stationSort.value === "rain" || els.stationSort.value === "raining" || !Number.isFinite(station.temp)) {
+        value.textContent = els.stationSort.value === "raining" ? `${station.rainRate}` : `${station.rainToday ?? 0}`;
+        value.dataset.unit = els.stationSort.value === "raining" ? "mm/h" : "mm";
+        value.classList.add("is-rain");
+      } else {
+        value.textContent = temp(station.temp);
+        value.style.setProperty("--dot", stationColour(station.temp));
+      }
+      button.append(text, value);
+      button.addEventListener("click", () => focusStation(station));
+      item.append(button);
+      return item;
+    });
+    if (!rows.length) {
+      const empty = document.createElement("li");
+      empty.className = "map-stations-empty";
+      empty.textContent = !all.length ? "Station readings are loading…"
+        : words.length ? "No station matches that name."
+        : els.stationSort.value === "raining" ? "No station is catching rain right now." : "No stations to show.";
+      rows.push(empty);
+    }
+    els.stationList.replaceChildren(...rows);
+  }
+
+  function focusStation(station) {
+    if (!els.stationsToggle.checked) {
+      els.stationsToggle.checked = true;
+      els.stationsToggle.dispatchEvent(new Event("change"));
+    }
+    if (window.matchMedia("(max-width: 880px)").matches) setStationPanelOpen(false);
+    state.map.flyTo([station.lat, station.lon], Math.max(state.map.getZoom(), 11), { duration: 0.8 });
+    state.map.once("moveend", () => openStationPopup(station));
+  }
+
+  function readStationSort() {
+    try {
+      const value = localStorage.getItem(STATION_SORT_KEY);
+      return value in STATION_SORTS ? value : "warm";
+    } catch {
+      return "warm";
+    }
+  }
+
+  function saveStationSort(value) {
+    try {
+      localStorage.setItem(STATION_SORT_KEY, value);
+    } catch {
+      /* The choice lasts for this visit only. */
+    }
   }
 
   function readStationsPreference() {
