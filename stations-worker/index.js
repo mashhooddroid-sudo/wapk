@@ -4,6 +4,8 @@
 // The sign-in and the dashboard's address are Worker secrets (STATIONS_BASE, STATIONS_USER, STATIONS_PASS),
 // never in this code.
 
+import REGIONS from './regions.json';
+
 // Networks shown on WeatherPK (the feed also carries air-quality sensors, which are left out).
 const NETWORKS = new Set(['Davis', 'Ecowitt', 'WU', 'GLOF', 'IMD', 'PMD', 'Others', 'Dynasys', 'Zomato']);
 const RAIN_ONLY = new Set(['Dynasys', 'Zomato']);
@@ -59,6 +61,7 @@ async function refresh(env) {
   const rows = await readFeed(env);
   const stations = clean(rows);
   if (stations.length < 20) throw new Error(`only ${stations.length} usable stations; keeping the previous list`);
+  markRecentRain(stations, await env.STATIONS.get(KV_KEY, 'json'));
   const payload = { updated: Date.now(), stations };
   await env.STATIONS.put(KV_KEY, JSON.stringify(payload));
   return payload;
@@ -143,6 +146,7 @@ function clean(rows) {
     list.push(station);
   }
   dropOutliers(list);
+  for (const station of list) Object.assign(station, regionOf(station.lat, station.lon));
   return list;
 }
 
@@ -157,6 +161,46 @@ function dropOutliers(list) {
     if (Math.abs(station.temp - median) > 8) bad.push(station);
   }
   for (const station of bad) { station.temp = null; station.dew = null; station.humidity = null; }
+}
+
+// Some gauges report no rain rate, so a rain total that went up since the last run also counts as rain.
+// lastRainAt is when the station last showed rain (rate above zero or a rising total); kept between runs.
+function markRecentRain(stations, previous) {
+  const before = new Map((previous?.stations || []).map((station) => [station.id, station]));
+  const now = Date.now();
+  for (const station of stations) {
+    const old = before.get(station.id);
+    const rising = old && station.rainToday !== null && old.rainToday !== null && station.rainToday > old.rainToday && station.at > old.at;
+    if (station.rainRate > 0 || rising) station.lastRainAt = Math.min(now, station.at);
+    else if (old?.lastRainAt) station.lastRainAt = old.lastRainAt;
+  }
+}
+
+// Province (or state) and country for a point, from Natural Earth's admin-1 shapes (regions.json, built by
+// pipeline/build_regions.py). A point just off a coast or a simplified border takes the nearest region within ~20 km.
+const REGION_BOXES = REGIONS.map((region) => {
+  let w = 180, e = -180, s = 90, n = -90;
+  for (const ring of region.rings) for (let i = 0; i < ring.length; i += 2) {
+    w = Math.min(w, ring[i]); e = Math.max(e, ring[i]); s = Math.min(s, ring[i + 1]); n = Math.max(n, ring[i + 1]);
+  }
+  return { region, w, e, s, n };
+});
+function regionOf(lat, lon) {
+  let nearest = null, best = 0.2;
+  for (const { region, w, e, s, n } of REGION_BOXES) {
+    if (lon < w - best || lon > e + best || lat < s - best || lat > n + best) continue;
+    for (const ring of region.rings) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+        const xi = ring[i], yi = ring[i + 1], xj = ring[j], yj = ring[j + 1];
+        if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+        const d = Math.hypot(xi - lon, yi - lat);
+        if (d < best) { best = d; nearest = region; }
+      }
+      if (inside) return { region: region.name, country: region.country };
+    }
+  }
+  return nearest ? { region: nearest.name, country: nearest.country } : { region: 'Other', country: 'Other' };
 }
 
 function km(a, b) {

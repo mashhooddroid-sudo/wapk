@@ -100,6 +100,9 @@
     stationPanelShow: document.getElementById("stationPanelShow"),
     stationSearch: document.getElementById("stationSearch"),
     stationSort: document.getElementById("stationSort"),
+    stationArea: document.getElementById("stationArea"),
+    stationTempToggle: document.getElementById("radarStationTempToggle"),
+    stationTempLegend: document.getElementById("radarStationTempLegend"),
     stationList: document.getElementById("stationList"),
     firesNote: document.getElementById("radarFiresNote"),
     firesWindowWrap: document.getElementById("radarFiresWindowWrap"),
@@ -400,7 +403,7 @@
     els.imdToggle.checked = readImdPreference();
     // Legends move when another one appears or changes size (the forecast legend is drawn by forecast.js).
     const legendWatch = new MutationObserver(stackLegends);
-    [els.forecastLegend, els.satelliteLegend].forEach((legend) => legend && legendWatch.observe(legend, { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true }));
+    [els.forecastLegend, els.satelliteLegend, els.stationTempLegend].forEach((legend) => legend && legendWatch.observe(legend, { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true }));
     window.addEventListener("resize", stackLegends);
     // Active fires (NASA FIRMS), drawn on one canvas for speed. It sits above Leaflet's overlay pane (400), whose
     // full-map canvas would otherwise catch clicks meant for a fire; clicks between fires still reach the map.
@@ -419,9 +422,18 @@
     state.stationLabels = L.layerGroup();
     els.stationsToggle.checked = readStationsPreference();
     state.map.on("zoomend moveend", renderStationLabels);
-    document.addEventListener("atmos:stations", () => { renderStations(); renderStationList(); });
+    document.addEventListener("atmos:stations", () => { renderStationAreas(); renderStations(); renderStationList(); });
     document.addEventListener("atmos:unit", () => { renderStationLabels(); renderStationList(); });
     if (els.stationsToggle.checked) showStations(true);
+    // Temperatures measured by the stations, spread between them (station temps layer).
+    state.map.createPane("stationTemps").style.zIndex = "330";
+    state.map.getPane("stationTemps").style.pointerEvents = "none";
+    els.stationTempToggle.addEventListener("change", () => {
+      if (els.stationTempToggle.checked) state.forecast?.setEnabled(false);
+      renderStationTemps();
+    });
+    document.addEventListener("atmos:stations", () => renderStationTemps());
+    document.addEventListener("atmos:unit", () => renderStationTempLegend());
     state.strikeLayer = L.layerGroup();
     setStrikesVisible(readStrikesPreference(), false);
     // Country borders, coastlines and Pakistan's provinces, drawn crisply above the forecast colours and wind like
@@ -616,6 +628,12 @@
     els.stationSearch.addEventListener("input", renderStationList);
     els.stationSort.addEventListener("change", () => { saveStationSort(els.stationSort.value); renderStationList(); });
     els.stationSort.value = readStationSort();
+    els.stationArea.addEventListener("change", () => {
+      saveStationArea(els.stationArea.value);
+      renderStations();
+      renderStationList();
+      fitStationArea();
+    });
 
     els.firesWindow.addEventListener("change", () => {
       saveFiresHours(Number(els.firesWindow.value));
@@ -2011,10 +2029,70 @@
     }
   }
 
-  function mapStations() {
+  // Fresh stations with something to show, inside the area chosen in the station list (all by default).
+  function mapStations(anyArea = false) {
     const now = Date.now();
+    const area = anyArea ? "all" : (els.stationArea?.value || "all");
     return (window.Atmos?.stations || []).filter((station) => now - station.at <= STATION_MAP_MAX_MINUTES * 60000
-      && (Number.isFinite(station.temp) || station.rainToday > 0 || station.rainRate > 0));
+      && (Number.isFinite(station.temp) || station.rainToday > 0 || station.rainRate > 0)
+      && inStationArea(station, area));
+  }
+
+  // Areas: "all", "c:<country>" or "r:<country>|<province>".
+  function inStationArea(station, area) {
+    if (area === "all") return true;
+    if (area.startsWith("c:")) return station.country === area.slice(2);
+    return `r:${station.country}|${station.region}` === area;
+  }
+
+  // Indian Punjab is "East Punjab" here, as the station names call it.
+  const regionLabel = (country, region) => (country === "India" && region === "Punjab" ? "East Punjab" : region);
+
+  // The area menu lists every country and province that has stations, with how many each has.
+  function renderStationAreas() {
+    const select = els.stationArea;
+    if (!select) return;
+    const wanted = select.value === "all" ? readStationArea() : select.value;
+    const stations = mapStations(true);
+    const countries = new Map();
+    stations.forEach((station) => {
+      const country = station.country || "Other";
+      if (!countries.has(country)) countries.set(country, new Map());
+      const regions = countries.get(country);
+      regions.set(station.region || "Other", (regions.get(station.region || "Other") || 0) + 1);
+    });
+    const order = ["Pakistan", "Jammu & Kashmir", "India"];
+    const sorted = [...countries.entries()].sort((a, b) => ((order.indexOf(a[0]) + 1) || 9) - ((order.indexOf(b[0]) + 1) || 9));
+    const options = [new Option(`All areas (${stations.length})`, "all")];
+    sorted.forEach(([country, regions]) => {
+      const group = document.createElement("optgroup");
+      group.label = country;
+      const total = [...regions.values()].reduce((sum, count) => sum + count, 0);
+      group.append(new Option(`All ${country} (${total})`, `c:${country}`));
+      [...regions.entries()].sort((a, b) => b[1] - a[1]).forEach(([region, count]) => {
+        group.append(new Option(`${regionLabel(country, region)} (${count})`, `r:${country}|${region}`));
+      });
+      options.push(group);
+    });
+    select.replaceChildren(...options);
+    select.value = [...select.options].some((option) => option.value === wanted) ? wanted : "all";
+  }
+
+  // Choosing an area moves the map to its stations.
+  function fitStationArea() {
+    if (els.stationArea.value === "all") return;
+    const stations = mapStations();
+    if (!stations.length) return;
+    const bounds = L.latLngBounds(stations.map((station) => [station.lat, station.lon]));
+    state.map.flyToBounds(bounds.pad(0.15), { maxZoom: 10, duration: 0.8 });
+  }
+
+  function readStationArea() {
+    try { return localStorage.getItem("wapk.stationArea") || "all"; } catch { return "all"; }
+  }
+
+  function saveStationArea(value) {
+    try { localStorage.setItem("wapk.stationArea", value); } catch { /* The choice lasts for this visit only. */ }
   }
 
   function stationColour(celsius) {
@@ -2042,7 +2120,20 @@
     const stations = mapStations();
     stations.forEach((station) => {
       const hasTemp = Number.isFinite(station.temp);
-      const raining = station.rainRate > 0.2;
+      const raining = isRainingNow(station);
+      const wetEarlier = !raining && station.rainToday > 0;
+      // A rain gauge that had rain earlier today (but not now) shows a still raindrop with the amount instead of a dot.
+      if (!hasTemp && wetEarlier) {
+        const drop = L.marker([station.lat, station.lon], {
+          pane: "stations",
+          keyboard: false,
+          title: `${station.name}: ${station.rainToday} mm of rain today`,
+          icon: L.divIcon({ className: "station-drop-marker", html: `<span class="station-drop" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.5 12 2.5Z"/></svg><b>${station.rainToday} mm</b></span>`, iconSize: null, iconAnchor: [7, 18] }),
+        });
+        drop.on("click", () => openStationPopup(station));
+        state.stationLayer.addLayer(drop);
+        return;
+      }
       const marker = L.circleMarker([station.lat, station.lon], {
         renderer: state.stationRenderer,
         radius: hasTemp ? 5 : 4,
@@ -2059,7 +2150,7 @@
         const rain = L.marker([station.lat, station.lon], {
           pane: "stations",
           keyboard: false,
-          title: `${station.name}: raining ${station.rainRate} mm/h`,
+          title: `${station.name}: raining (${rateText(station)})`,
           icon: L.divIcon({ className: "station-rain-marker", html: rainBadgeHtml(), iconSize: [26, 26], iconAnchor: [13, 30] }),
         });
         rain.on("click", () => openStationPopup(station));
@@ -2070,6 +2161,13 @@
     els.stationsNote.textContent = stations.length ? `${stations.length.toLocaleString()} reporting now` : "No station readings right now";
     renderStationLabels();
   }
+
+  // Raining now: a rain rate above zero, or the station's rain total went up within the last hour
+  // (lastRainAt comes from the station service, which compares each 5-minute reading with the one before).
+  function isRainingNow(station) {
+    return station.rainRate > 0.2 || (Number.isFinite(station.lastRainAt) && Date.now() - station.lastRainAt <= 60 * 60000);
+  }
+  const rateText = (station) => (station.rainRate > 0.2 ? `${station.rainRate} mm/h` : "rain in the last hour");
 
   // A small cloud with falling drops (animated in radar.css; still when the visitor prefers less motion).
   function rainBadgeHtml() {
@@ -2116,7 +2214,7 @@
       ["Humidity", Number.isFinite(station.humidity) ? `${Math.round(station.humidity)}%` : null],
       ["Wind", wind],
       ["Pressure", Number.isFinite(station.pressure) ? `${Math.round(station.pressure)} hPa` : null],
-      ["Raining now", station.rainRate > 0.2 ? `${station.rainRate} mm/h` : null],
+      ["Raining now", isRainingNow(station) ? (station.rainRate > 0.2 ? `${station.rainRate} mm/h` : "yes, in the last hour") : null],
       ["Rain today", Number.isFinite(station.rainToday) ? `${station.rainToday} mm` : null],
     ].filter(([, value]) => value !== null).forEach(([label, value]) => {
       const line = document.createElement("div");
@@ -2129,9 +2227,141 @@
     });
     const when = document.createElement("div");
     when.className = "popup-meta";
-    when.textContent = `Weather station · measured ${formatAge(station.at)}`;
+    const where = station.region && station.region !== "Other" ? `${regionLabel(station.country, station.region)}, ${station.country} · ` : "";
+    when.textContent = `${where}measured ${formatAge(station.at)}`;
     content.append(title, meta, when);
     L.popup({ maxWidth: 260 }).setLatLng([station.lat, station.lon]).setContent(content).openOn(state.map);
+  }
+
+  // ── Station temperature map ───────────────────────────────────────────────
+  // Each station's temperature is brought to sea level (6.5 °C per km of height), spread between stations
+  // by inverse-distance weighting, then brought back to the ground's height at every point, so hills come out
+  // cooler than the valleys around them. Areas more than about 60 km from any station stay clear.
+  const STATION_TEMP_AREA = { south: 23, north: 37.5, west: 60.5, east: 79.5 };
+  const ELEVATION_GRID = { file: "elevation.bin?v=1", south: 23, north: 37.5, west: 60.5, east: 79.5, step: 0.1 };
+  const LAPSE_PER_M = 0.0065;
+  const STATION_TEMP_MAX_MINUTES = 60;
+
+  async function loadElevation() {
+    if (state.elevation !== undefined) return state.elevation;
+    state.elevation = null;
+    try {
+      const response = await fetch(ELEVATION_GRID.file);
+      if (!response.ok) throw new Error(`elevation ${response.status}`);
+      const g = ELEVATION_GRID;
+      const rows = Math.round((g.north - g.south) / g.step) + 1, cols = Math.round((g.east - g.west) / g.step) + 1;
+      const heights = new Uint16Array(await response.arrayBuffer());
+      if (heights.length === rows * cols) state.elevation = { heights, rows, cols };
+    } catch (error) {
+      console.warn("Ground heights unavailable; station temperatures are spread without them.", error);
+    }
+    return state.elevation;
+  }
+
+  function groundAt(lat, lon) {
+    const e = state.elevation, g = ELEVATION_GRID;
+    if (!e) return 0;
+    const r = Math.min(e.rows - 1.001, Math.max(0, (g.north - lat) / g.step));
+    const c = Math.min(e.cols - 1.001, Math.max(0, (lon - g.west) / g.step));
+    const r0 = Math.floor(r), c0 = Math.floor(c), fr = r - r0, fc = c - c0, k = r0 * e.cols + c0, h = e.heights;
+    return (h[k] * (1 - fc) + h[k + 1] * fc) * (1 - fr) + (h[k + e.cols] * (1 - fc) + h[k + e.cols + 1] * fc) * fr;
+  }
+
+  async function renderStationTemps() {
+    const on = els.stationTempToggle.checked && isActive();
+    if (state.stationTempOverlay && !on) { state.map.removeLayer(state.stationTempOverlay); state.stationTempOverlay = null; }
+    els.stationTempLegend.hidden = !on;
+    if (!on) { stackLegends(); return; }
+    renderStationTempLegend();
+    window.Atmos?.loadStations?.();
+    await loadElevation();
+    const now = Date.now();
+    const stations = (window.Atmos?.stations || []).filter((s) => Number.isFinite(s.temp) && now - s.at <= STATION_TEMP_MAX_MINUTES * 60000);
+    if (!stations.length || !els.stationTempToggle.checked) return;
+    const key = `${stations.length}:${stations[0].at}:${Boolean(state.elevation)}`;
+    if (state.stationTempOverlay && state.stationTempKey === key) return;
+    state.stationTempKey = key;
+
+    // Stations sorted into 1° boxes, so each pixel only looks at the ones nearby.
+    const boxes = new Map();
+    stations.forEach((s) => {
+      const k = `${Math.floor(s.lat)},${Math.floor(s.lon)}`;
+      if (!boxes.has(k)) boxes.set(k, []);
+      boxes.get(k).push({ lat: s.lat, lon: s.lon, sea: s.temp + LAPSE_PER_M * groundAt(s.lat, s.lon), cos: Math.cos((s.lat * Math.PI) / 180) });
+    });
+    const a = STATION_TEMP_AREA;
+    const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+    const width = 420, height = Math.round(width * (merc(a.north) - merc(a.south)) / (((a.east - a.west) * Math.PI) / 180));
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    const image = ctx.createImageData(width, height);
+    const px = image.data;
+    const colourCache = new Map();
+    const rgb = (t) => {
+      const k = Math.round(t * 4);
+      if (!colourCache.has(k)) { const hex = stationColour(k / 4); colourCache.set(k, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))); }
+      return colourCache.get(k);
+    };
+    for (let y = 0; y < height; y++) {
+      const m = merc(a.north) - ((y + 0.5) / height) * (merc(a.north) - merc(a.south));
+      const lat = (Math.atan(Math.sinh(m)) * 180) / Math.PI;
+      const near = [];
+      for (let bl = Math.floor(lat) - 1; bl <= Math.floor(lat) + 1; bl++) {
+        for (let bo = Math.floor(a.west) - 1; bo <= Math.ceil(a.east); bo++) { const list = boxes.get(`${bl},${bo}`); if (list) near.push(...list); }
+      }
+      if (!near.length) continue;
+      for (let x = 0; x < width; x++) {
+        const lon = a.west + ((x + 0.5) / width) * (a.east - a.west);
+        let sum = 0, weights = 0, nearest = Infinity;
+        for (const s of near) {
+          const dx = (s.lon - lon) * 111.32 * s.cos, dy = (s.lat - lat) * 110.57;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 4900) continue; // 70 km
+          if (d2 < nearest) nearest = d2;
+          const w = 1 / Math.max(d2, 1);
+          sum += w * s.sea; weights += w;
+        }
+        if (!weights) continue;
+        const d = Math.sqrt(nearest);
+        const fade = d <= 20 ? 1 : d >= 60 ? 0 : (60 - d) / 40;
+        if (!fade) continue;
+        const [r, g, b] = rgb(sum / weights - LAPSE_PER_M * groundAt(lat, lon));
+        const i = (y * width + x) * 4;
+        px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = Math.round(fade * 205);
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    const url = canvas.toDataURL("image/png");
+    if (!els.stationTempToggle.checked) return;
+    const bounds = [[a.south, a.west], [a.north, a.east]];
+    if (state.stationTempOverlay) state.stationTempOverlay.setUrl(url);
+    else state.stationTempOverlay = L.imageOverlay(url, bounds, { pane: "stationTemps", opacity: 0.8, interactive: false }).addTo(state.map);
+  }
+
+  function renderStationTempLegend() {
+    const legend = els.stationTempLegend;
+    if (!legend || legend.hidden) return;
+    const unitF = window.Atmos?.unit === "F";
+    const ticks = [-10, 0, 10, 20, 30, 40];
+    const stops = STATION_TEMP_STOPS.filter(([t]) => t >= -10 && t <= 45).map(([t, c]) => `${c} ${((t + 10) / 55) * 100}%`).join(", ");
+    legend.replaceChildren();
+    const title = document.createElement("div");
+    title.className = "map-legend-title";
+    title.textContent = `Measured temperature · stations (${unitF ? "°F" : "°C"})`;
+    const bar = document.createElement("div");
+    bar.className = "map-legend-bar";
+    bar.style.background = `linear-gradient(90deg, ${stops})`;
+    const scale = document.createElement("div");
+    scale.className = "map-legend-ticks";
+    ticks.forEach((t) => {
+      const tick = document.createElement("span");
+      tick.textContent = unitF ? String(Math.round((t * 9) / 5 + 32)) : String(t);
+      tick.style.left = `${((t + 10) / 55) * 100}%`;
+      scale.append(tick);
+    });
+    legend.append(title, bar, scale);
+    stackLegends();
   }
 
   // ── Station list beside the map ───────────────────────────────────────────
@@ -2140,7 +2370,7 @@
     warm: { has: (s) => Number.isFinite(s.temp), by: (a, b) => b.temp - a.temp },
     cold: { has: (s) => Number.isFinite(s.temp), by: (a, b) => a.temp - b.temp },
     rain: { has: (s) => Number.isFinite(s.rainToday), by: (a, b) => b.rainToday - a.rainToday || (b.rainRate || 0) - (a.rainRate || 0) },
-    raining: { has: (s) => s.rainRate > 0.2, by: (a, b) => b.rainRate - a.rainRate },
+    raining: { has: (s) => isRainingNow(s), by: (a, b) => (b.rainRate || 0) - (a.rainRate || 0) || (b.rainToday || 0) - (a.rainToday || 0) },
     wind: { has: (s) => Number.isFinite(s.wind), by: (a, b) => Math.max(b.wind, b.gust || 0) - Math.max(a.wind, a.gust || 0) },
     name: { has: () => true, by: (a, b) => a.name.localeCompare(b.name) },
   };
@@ -2152,6 +2382,7 @@
     if (open) {
       if (window.matchMedia("(max-width: 880px)").matches) setLayersOpen(false);
       window.Atmos?.loadStations?.();
+      renderStationAreas();
       renderStationList();
       if (!window.matchMedia("(pointer: coarse)").matches) els.stationSearch.focus();
     }
@@ -2176,9 +2407,11 @@
       text.className = "map-station-name";
       const strong = document.createElement("strong");
       strong.textContent = place.trim();
-      if (station.rainRate > 0.2) strong.insertAdjacentHTML("beforeend", rainBadgeHtml());
+      if (isRainingNow(station)) strong.insertAdjacentHTML("beforeend", rainBadgeHtml());
       const small = document.createElement("small");
-      small.textContent = [area.join(",").trim(), formatAge(station.at)].filter(Boolean).join(" · ");
+      const province = station.region && station.region !== "Other" ? regionLabel(station.country, station.region) : "";
+      const placeText = area.join(",").trim();
+      small.textContent = [placeText && province && !placeText.includes(province) ? `${placeText}, ${province}` : placeText || province, formatAge(station.at)].filter(Boolean).join(" · ");
       // Rain and wind on every row.
       const readings = document.createElement("span");
       readings.className = "map-station-readings";
@@ -2190,10 +2423,10 @@
         chip.append(value);
         readings.append(chip);
       };
-      const raining = station.rainRate > 0.2;
+      const raining = isRainingNow(station);
       if (Number.isFinite(station.rainToday) || raining) {
         reading("droplet", raining ? "Rain today, and the rate right now" : "Rain today",
-          `${station.rainToday ?? 0} mm${raining ? ` · ${station.rainRate} mm/h now` : ""}`, raining || station.rainToday > 0 ? "is-wet" : "");
+          `${station.rainToday ?? 0} mm${raining ? ` · ${station.rainRate > 0.2 ? `${station.rainRate} mm/h now` : "raining"}` : ""}`, raining || station.rainToday > 0 ? "is-wet" : "");
       }
       if (Number.isFinite(station.wind)) {
         const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -2206,8 +2439,9 @@
       const value = document.createElement("span");
       value.className = "map-station-value";
       if (els.stationSort.value === "rain" || els.stationSort.value === "raining" || !Number.isFinite(station.temp)) {
-        value.textContent = els.stationSort.value === "raining" ? `${station.rainRate}` : `${station.rainToday ?? 0}`;
-        value.dataset.unit = els.stationSort.value === "raining" ? "mm/h" : "mm";
+        const showRate = els.stationSort.value === "raining" && station.rainRate > 0.2;
+        value.textContent = showRate ? `${station.rainRate}` : `${station.rainToday ?? 0}`;
+        value.dataset.unit = showRate ? "mm/h" : "mm";
         value.classList.add("is-rain");
       } else {
         value.textContent = temp(station.temp);
@@ -2960,7 +3194,7 @@
 
   // The forecast, satellite and radar legends share the bottom-left corner: stack whichever are showing.
   function stackLegends() {
-    const legends = [els.forecastLegend, els.satelliteLegend, els.radarLegend].filter(Boolean);
+    const legends = [els.forecastLegend, els.satelliteLegend, els.stationTempLegend, els.radarLegend].filter(Boolean);
     legends.forEach((legend) => (legend.style.bottom = ""));
     const shown = legends.filter((legend) => !legend.hidden);
     if (!shown.length) return;

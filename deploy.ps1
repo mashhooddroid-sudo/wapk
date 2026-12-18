@@ -19,7 +19,7 @@ $files = @(
   'styles.css', 'radar.css', 'pages.css',
   'app.js', 'home.js', 'sky.js', 'terrain.js', 'terrain.json', 'terrain.webp', 'icons.js', 'forecast.js', 'globe.js', 'radar.js', 'views.js', 'weather-logic.js',
   'health.js', 'outlook.js', 'pointforecast.js', 'imdradar.js', 'borders.json',
-  'logo.png', 'wapk-logo.png', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png',
+  'logo.png', 'elevation.bin', 'wapk-logo.png', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png',
   'site.webmanifest', 'robots.txt', 'sitemap.xml', '_headers'
 )
 

@@ -117,10 +117,42 @@
       });
       map.on("load", () => {
         state.ready = true;
+        addBorders(map);
         applyDraw();
         applyOverlays();
       });
       state.map = map;
+    }
+
+    // Country borders (and Pakistan's provinces once zoomed in), as on the flat map: a soft dark halo under a
+    // thin light line. Added first, so the forecast colours and satellite pictures go underneath them.
+    async function addBorders(map) {
+      try {
+        const response = await fetch("borders.json?v=20261028-1");
+        if (!response.ok) return;
+        const data = await response.json();
+        const lines = (list) => ({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "MultiLineString",
+            coordinates: (list || []).map((flat) => {
+              const points = [];
+              for (let index = 0; index < flat.length; index += 2) points.push([flat[index + 1], flat[index]]);
+              return points;
+            }),
+          },
+        });
+        map.addSource("borders-countries", { type: "geojson", data: lines(data.countries) });
+        map.addSource("borders-provinces", { type: "geojson", data: lines(data.provinces) });
+        const line = { "line-join": "round", "line-cap": "round" };
+        map.addLayer({ id: "province-halo", type: "line", source: "borders-provinces", layout: line, paint: { "line-color": "#000", "line-opacity": 0.3, "line-width": 2.4, "line-blur": 1 } });
+        map.addLayer({ id: "province-line", type: "line", source: "borders-provinces", layout: line, paint: { "line-color": "#f2f6ff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.5, 6, 1], "line-dasharray": [3, 2] } });
+        map.addLayer({ id: "country-halo", type: "line", source: "borders-countries", layout: line, paint: { "line-color": "#000", "line-opacity": 0.45, "line-width": ["interpolate", ["linear"], ["zoom"], 2, 2, 7, 4], "line-blur": 1 } });
+        map.addLayer({ id: "country-line", type: "line", source: "borders-countries", layout: line, paint: { "line-color": "#ffffff", "line-opacity": 0.9, "line-width": ["interpolate", ["linear"], ["zoom"], 2, 0.8, 7, 1.6] } });
+      } catch {
+        /* The globe works without borders. */
+      }
     }
 
     // forecast.js calls this after every draw: { canvas, bounds, opacity, wind, windColor, speedScale,

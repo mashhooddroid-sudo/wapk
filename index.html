@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@200..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=20261218-3">
-  <link rel="stylesheet" href="radar.css?v=20261218-6">
+  <link rel="stylesheet" href="radar.css?v=20261218-8">
 </head>
 <body>
   <div class="sky" aria-hidden="true"><canvas id="sky"></canvas></div>
@@ -183,6 +183,7 @@
             <button id="stationPanelClose" class="map-stations-close" type="button" aria-label="Close the station list"><span data-icon="close"></span></button>
           </div>
           <label class="map-stations-search"><span data-icon="search"></span><input id="stationSearch" type="search" placeholder="Search stations" aria-label="Search stations" autocomplete="off"></label>
+          <label class="map-stations-area"><span>Area</span><select id="stationArea" aria-label="Show stations in"><option value="all">All areas</option></select></label>
           <div class="map-stations-tools">
             <label class="map-stations-sort"><span>Sort</span><select id="stationSort" aria-label="Sort stations">
               <option value="warm">Warmest first</option>
@@ -216,6 +217,7 @@
             <button id="radarStrikesToggle" class="rail-item" type="button" aria-pressed="true"><span data-icon="bolt"></span><span id="radarStrikesLabel">Lightning</span></button>
             <label class="rail-item rail-check"><input id="radarStationsToggle" type="checkbox" checked><span data-icon="thermometer"></span><span>Stations</span></label>
             <p id="radarStationsNote" class="rail-note" aria-live="polite" hidden></p>
+            <label class="rail-item rail-check"><input id="radarStationTempToggle" type="checkbox"><span data-icon="thermometer"></span><span>Station temps</span></label>
             <label class="rail-item rail-check"><input id="radarPmdToggle" type="checkbox" checked><span data-icon="radar"></span><span>Radar</span></label>
             <label class="rail-item rail-check"><input id="radarFiresToggle" type="checkbox"><span data-icon="fire"></span><span>Fires</span></label>
             <label id="radarFiresWindowWrap" class="rail-select rail-fires-window" hidden><span class="radar-sr-only">Fires seen in the last</span><select id="radarFiresWindow" aria-label="Fires seen in the last" title="Fires seen in the last"><option value="24" selected>Last 24 hours</option><option value="48">Last 48 hours</option><option value="72">Last 72 hours</option></select></label>
@@ -227,6 +229,7 @@
 
         <div id="radarForecastLegend" class="map-legend" hidden></div>
         <div id="radarSatelliteLegend" class="map-legend map-sat-legend" hidden></div>
+        <div id="radarStationTempLegend" class="map-legend" hidden></div>
         <div id="radarRadarLegend" class="map-legend map-radar-legend" hidden></div>
 
         <div id="radarForecastBar" class="map-timeline">
@@ -336,10 +339,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="icons.js?v=20261218-1"></script>
   <script src="weather-logic.js?v=20261113-1"></script>
-  <script src="app.js?v=20261218-2"></script>
+  <script src="app.js?v=20261218-3"></script>
   <script src="forecast.js?v=20261218-1"></script>
-  <script src="globe.js?v=20261110-3"></script>
-  <script src="radar.js?v=20261218-5"></script>
+  <script src="globe.js?v=20261218-2"></script>
+  <script src="radar.js?v=20261218-8"></script>
   <script src="imdradar.js?v=20261107-67"></script>
   <script src="pointforecast.js?v=20261218-1"></script>
   <script src="health.js?v=20261218-1"></script>

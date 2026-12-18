@@ -1023,7 +1023,9 @@
     return found ? { ...found, observed: new Date(found.station.at) } : null;
   }
   function stationRainNow() {
-    return nearbyStations((station) => finite(station.rainRate), STATION_RAIN_KM).find(({ station }) => station.rainRate > 0.2) || null;
+    // Raining: a rain rate above zero, or the gauge's total rose in the last 30 minutes (some gauges report no rate).
+    return nearbyStations((station) => finite(station.rainRate) || finite(station.lastRainAt), STATION_RAIN_KM)
+      .find(({ station }) => station.rainRate > 0.2 || (finite(station.lastRainAt) && Date.now() - station.lastRainAt <= 30 * 60000)) || null;
   }
   function distanceLabel(km) {
     return km < 1 ? 'under 1 km away' : `${Math.round(km)} km away`;

@@ -499,3 +499,10 @@
 .map-station-reading svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .map-station-reading.is-wet { color: #2f7df6; }
 .station-rain-marker .station-rain { transform: scale(1.35); transform-origin: 50% 100%; }
+/* Rain gauges that had rain earlier today: a still raindrop with the amount. */
+.station-drop-marker { background: none; border: 0; }
+.station-drop { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; filter: drop-shadow(0 1px 2px #0008); }
+.station-drop svg { width: 14px; height: 18px; fill: #4c9bff; stroke: #0d3f99; stroke-width: 1.5; }
+.station-drop b { font: 700 11.5px/1 'Hanken Grotesk', sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 1px #000; }
+.map-stations-area { display: flex; align-items: center; gap: 6px; padding: 0 2px; font: 500 13px 'Hanken Grotesk', sans-serif; color: var(--muted); }
+.map-stations-area select { flex: 1; min-width: 0; height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--popover); color: var(--ink); font: 600 13px 'Hanken Grotesk', sans-serif; }
