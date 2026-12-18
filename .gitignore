@@ -11,3 +11,7 @@ __pycache__/
 
 # Wrangler cache
 .wrangler/
+
+# Station Worker local secrets and state
+stations-worker/.dev.vars
+stations-worker/.wrangler/

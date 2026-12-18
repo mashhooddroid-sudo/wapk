@@ -1,7 +1,7 @@
 /* About, privacy, terms and 404 pages. Colours come from styles.css. */
 .info-page { display: flex; flex-direction: column; min-height: 100vh; font-size: 16px; }
 .info-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 38px; border-bottom: 1px solid var(--line); }
-.info-brand { display: flex; align-items: center; font: 800 21px Manrope, sans-serif; letter-spacing: -.7px; }
+.info-brand { display: flex; align-items: center; font: 800 21px 'Hanken Grotesk', sans-serif; letter-spacing: -.7px; }
 .info-brand img { margin-right: 10px; }
 .info-brand b { color: var(--accent); font-weight: inherit; }
 .info-back { padding: 9px 15px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px; font-weight: 600; white-space: nowrap; }
@@ -18,7 +18,7 @@
 .info-content th, .info-content td { padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .info-content thead th { color: var(--muted); font-size: 13px; font-weight: 600; }
 .info-content tbody th { width: 38%; font-weight: 600; }
-.info-page .site-footer { order: 0; margin-left: 0; }
+.info-page { padding-bottom: 0; }
 @media (max-width: 760px) {
   .info-header { padding: 15px 16px; gap: 10px; }
   .info-brand { font-size: 18px; }

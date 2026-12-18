@@ -70,7 +70,7 @@
     const request = ++state.request;
     if (key !== state.key) state.pollenStation = null;
     state.key = key;
-    byId('healthPlace').textContent = city.name || 'Your location';
+    byId('healthPlace').textContent = city.name || 'your area';
     setBusy(true);
     const coords = { latitude: String(city.latitude), longitude: String(city.longitude), timezone: 'auto' };
     const weatherUrl = `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({

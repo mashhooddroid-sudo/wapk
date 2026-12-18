@@ -22,7 +22,8 @@
   // Model steps fetched ahead of the visible time (each step is 3 hours).
   const PREFETCH_STEPS = 3;
   const PREFERENCES_KEY = "wapk.forecastMap";
-  const ATTRIBUTION = 'Forecast &copy; <a href="https://www.ecmwf.int/" target="_blank" rel="noopener noreferrer">ECMWF</a> open data (CC-BY-4.0)';
+  // The licences ask for credit: the names are on the linked page, kept off the map itself.
+  const ATTRIBUTION = '<a href="/about#data-sources" target="_blank" rel="noopener">Data licences</a>';
   const TEMP_STOPS = [[-60, "#2a0b4f"], [-40, "#542a9a"], [-20, "#6e40aa"], [-10, "#4c6edb"], [0, "#23abd8"], [10, "#1ddfa3"], [20, "#b8f735"], [28, "#f2c931"], [35, "#fd7d27"], [42, "#e0301e"], [50, "#8f0c26"]];
   const CLOUD_STOPS = [[5, "#dfe7f1", 0], [30, "#dfe7f1", 0.35], [60, "#eef2f8", 0.65], [90, "#f8fafc", 0.85], [100, "#ffffff", 0.92]];
   // White cloud vanishes on the light street map, so it uses slate grey there.
@@ -742,7 +743,7 @@
       renderLegend();
       renderTime();
       const run = new Date(state.meta.run);
-      setStatus(`${state.meta.source}, ${state.meta.model}. Model run ${formatTime(run.getTime())}, published ${formatTime(Date.parse(state.meta.generatedAt), true)}. Steps are 3-hourly (6-hourly after day 6); hours in between are blended. Click the map for values.${layer?.note ? ` ${layer.note}` : ""}`);
+      setStatus(`Forecast of ${formatTime(run.getTime())}, updated ${formatTime(Date.parse(state.meta.generatedAt), true)}. Steps are 3-hourly (6-hourly after day 6); hours in between are blended. Click the map for values.${layer?.note ? ` ${layer.note}` : ""}`);
       prefetch(fields);
     }
 
@@ -1635,7 +1636,7 @@
       _labels(context, segments, size, light) {
         const placed = [];
         const margin = 36;
-        context.font = "600 10px 'DM Sans', system-ui, sans-serif";
+        context.font = "600 10px 'Hanken Grotesk', system-ui, sans-serif";
         context.textAlign = "center";
         context.textBaseline = "middle";
         for (let index = 0; index < segments.length; index += 7) {
@@ -1693,10 +1694,10 @@
           const y = row * ISOBAR_STRIDE;
           context.shadowColor = light ? "rgba(255, 255, 255, 0.9)" : "rgba(0, 10, 30, 0.85)";
           context.shadowBlur = 6;
-          context.font = "800 22px 'Manrope', system-ui, sans-serif";
+          context.font = "800 22px 'Hanken Grotesk', system-ui, sans-serif";
           context.fillStyle = letter === "H" ? (light ? "#1c4fb8" : "#9fd3ff") : (light ? "#b3202c" : "#ff9a9a");
           context.fillText(letter, x, y - 6);
-          context.font = "650 10px 'DM Sans', system-ui, sans-serif";
+          context.font = "650 10px 'Hanken Grotesk', system-ui, sans-serif";
           context.fillStyle = light ? "#14223a" : "#ffffff";
           context.fillText(String(Math.round(value)), x, y + 11);
           context.shadowBlur = 0;

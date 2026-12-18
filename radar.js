@@ -21,6 +21,10 @@
   const PMD_RADAR_REFRESH_MS = 5 * 60 * 1000;
   const FIRES_REFRESH_MS = 30 * 60 * 1000;
   const FIRES_VISIBLE_KEY = "wapk.firesVisible";
+  const STATIONS_VISIBLE_KEY = "wapk.stationsVisible";
+  const STATION_MAP_MAX_MINUTES = 90; // Older readings are left off the map.
+  const STATION_LABEL_ZOOM = 9; // Temperatures are written next to the dots from this zoom.
+  const STATION_TEMP_STOPS = [[-20, "#6e40aa"], [-10, "#4c6edb"], [0, "#23abd8"], [10, "#1ddfa3"], [20, "#b8f735"], [28, "#f2c931"], [35, "#fd7d27"], [42, "#e0301e"], [50, "#8f0c26"]];
   const FIRES_HOURS_KEY = "wapk.firesHours";
   const FIRE_WINDOWS_HOURS = [24, 48, 72];
   // Colour by how long ago a fire was seen; the key shows the bands inside the chosen window.
@@ -87,6 +91,8 @@
     satelliteToggle: document.getElementById("radarSatelliteToggle"),
     satelliteLegend: document.getElementById("radarSatelliteLegend"),
     firesToggle: document.getElementById("radarFiresToggle"),
+    stationsToggle: document.getElementById("radarStationsToggle"),
+    stationsNote: document.getElementById("radarStationsNote"),
     firesNote: document.getElementById("radarFiresNote"),
     firesWindowWrap: document.getElementById("radarFiresWindowWrap"),
     firesWindow: document.getElementById("radarFiresWindow"),
@@ -397,6 +403,17 @@
     els.firesWindow.value = String(readFiresHours());
     els.firesWindowWrap.hidden = !els.firesToggle.checked;
     if (els.firesToggle.checked) state.fireLayer.addTo(state.map);
+    // WeatherPK's weather stations: a dot per station coloured by its temperature (rain gauges show only while
+    // they have caught rain today), with the temperature written beside it once zoomed in.
+    state.map.createPane("stations").style.zIndex = "415";
+    state.stationRenderer = L.canvas({ pane: "stations", padding: 0.3 });
+    state.stationLayer = L.layerGroup();
+    state.stationLabels = L.layerGroup();
+    els.stationsToggle.checked = readStationsPreference();
+    state.map.on("zoomend moveend", renderStationLabels);
+    document.addEventListener("atmos:stations", () => renderStations());
+    document.addEventListener("atmos:unit", () => renderStationLabels());
+    if (els.stationsToggle.checked) showStations(true);
     state.strikeLayer = L.layerGroup();
     setStrikesVisible(readStrikesPreference(), false);
     // Country borders, coastlines and Pakistan's provinces, drawn crisply above the forecast colours and wind like
@@ -573,6 +590,11 @@
         state.map.removeLayer(state.fireLayer);
         renderFiresNote();
       }
+    });
+
+    els.stationsToggle.addEventListener("change", () => {
+      saveStationsPreference(els.stationsToggle.checked);
+      showStations(els.stationsToggle.checked);
     });
 
     els.firesWindow.addEventListener("change", () => {
@@ -1950,6 +1972,144 @@
       state.fireLayer.addLayer(marker);
     });
     renderFiresNote();
+  }
+
+  // ── WeatherPK weather stations (loaded by app.js) ─────────────────────────
+  function showStations(visible) {
+    if (visible) {
+      state.stationLayer.addTo(state.map);
+      state.stationLabels.addTo(state.map);
+      renderStations();
+      window.Atmos?.loadStations?.();
+    } else {
+      state.map.removeLayer(state.stationLayer);
+      state.map.removeLayer(state.stationLabels);
+      els.stationsNote.hidden = true;
+    }
+  }
+
+  function mapStations() {
+    const now = Date.now();
+    return (window.Atmos?.stations || []).filter((station) => now - station.at <= STATION_MAP_MAX_MINUTES * 60000
+      && (Number.isFinite(station.temp) || station.rainToday > 0 || station.rainRate > 0));
+  }
+
+  function stationColour(celsius) {
+    const stops = STATION_TEMP_STOPS;
+    if (celsius <= stops[0][0]) return stops[0][1];
+    for (let i = 1; i < stops.length; i++) {
+      if (celsius > stops[i][0]) continue;
+      const [t0, c0] = stops[i - 1], [t1, c1] = stops[i];
+      const f = (celsius - t0) / (t1 - t0);
+      const channel = (hex, at) => parseInt(hex.slice(at, at + 2), 16);
+      const mix = (at) => Math.round(channel(c0, at) + (channel(c1, at) - channel(c0, at)) * f).toString(16).padStart(2, "0");
+      return `#${mix(1)}${mix(3)}${mix(5)}`;
+    }
+    return stops[stops.length - 1][1];
+  }
+
+  function stationTemperature(celsius) {
+    return window.Atmos?.unit === "F" ? `${Math.round((celsius * 9) / 5 + 32)}°` : `${Math.round(celsius)}°`;
+  }
+
+  function renderStations() {
+    if (!state.stationLayer) return;
+    state.stationLayer.clearLayers();
+    if (!els.stationsToggle.checked) return;
+    const stations = mapStations();
+    stations.forEach((station) => {
+      const hasTemp = Number.isFinite(station.temp);
+      const raining = station.rainRate > 0.2;
+      const marker = L.circleMarker([station.lat, station.lon], {
+        renderer: state.stationRenderer,
+        radius: hasTemp ? 5 : 4,
+        stroke: true,
+        color: raining ? "#1a5cff" : "rgba(10, 20, 30, 0.75)",
+        weight: raining ? 2 : 1,
+        fillColor: hasTemp ? stationColour(station.temp) : "#5aa9ff",
+        fillOpacity: 0.95,
+        bubblingMouseEvents: false,
+      });
+      marker.on("click", () => openStationPopup(station));
+      state.stationLayer.addLayer(marker);
+    });
+    els.stationsNote.hidden = false;
+    els.stationsNote.textContent = stations.length ? `${stations.length.toLocaleString()} reporting now` : "No station readings right now";
+    renderStationLabels();
+  }
+
+  function renderStationLabels() {
+    if (!state.stationLabels) return;
+    state.stationLabels.clearLayers();
+    if (!els.stationsToggle.checked || state.map.getZoom() < STATION_LABEL_ZOOM) return;
+    const bounds = state.map.getBounds().pad(0.1);
+    // Where stations crowd together, write a temperature only where it does not overlap one already written.
+    const placed = [];
+    mapStations().filter((station) => Number.isFinite(station.temp) && bounds.contains([station.lat, station.lon])).filter((station) => {
+      const point = state.map.latLngToContainerPoint([station.lat, station.lon]);
+      if (placed.some((other) => Math.abs(other.x - point.x) < 34 && Math.abs(other.y - point.y) < 18)) return false;
+      placed.push(point);
+      return true;
+    }).slice(0, 250).forEach((station) => {
+      state.stationLabels.addLayer(L.marker([station.lat, station.lon], {
+        pane: "stations",
+        interactive: false,
+        keyboard: false,
+        icon: L.divIcon({ className: "station-label", html: stationTemperature(station.temp), iconSize: null, iconAnchor: [-7, 8] }),
+      }));
+    });
+  }
+
+  function openStationPopup(station) {
+    const unitF = window.Atmos?.unit === "F";
+    const temp = (celsius) => (Number.isFinite(celsius) ? (unitF ? `${Math.round((celsius * 9) / 5 + 32)}°F` : `${celsius.toFixed(1)}°C`) : null);
+    const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    const wind = !Number.isFinite(station.wind) ? null : station.wind < 1 ? "Calm"
+      : `${Number.isFinite(station.windDir) ? `${compass[Math.round(station.windDir / 45) % 8]} ` : ""}${Math.round(station.wind)} km/h${station.gust > station.wind ? `, gusts ${Math.round(station.gust)}` : ""}`;
+    const content = document.createElement("div");
+    const title = document.createElement("div");
+    title.className = "popup-title";
+    title.textContent = station.name;
+    const meta = document.createElement("div");
+    meta.className = "popup-meta";
+    [
+      ["Temperature", temp(station.temp)],
+      ["Dew point", temp(station.dew)],
+      ["Humidity", Number.isFinite(station.humidity) ? `${Math.round(station.humidity)}%` : null],
+      ["Wind", wind],
+      ["Pressure", Number.isFinite(station.pressure) ? `${Math.round(station.pressure)} hPa` : null],
+      ["Raining now", station.rainRate > 0.2 ? `${station.rainRate} mm/h` : null],
+      ["Rain today", Number.isFinite(station.rainToday) ? `${station.rainToday} mm` : null],
+    ].filter(([, value]) => value !== null).forEach(([label, value]) => {
+      const line = document.createElement("div");
+      const name = document.createElement("span");
+      name.textContent = `${label}: `;
+      const strong = document.createElement("strong");
+      strong.textContent = value;
+      line.append(name, strong);
+      meta.append(line);
+    });
+    const when = document.createElement("div");
+    when.className = "popup-meta";
+    when.textContent = `Weather station · measured ${formatAge(station.at)}`;
+    content.append(title, meta, when);
+    L.popup({ maxWidth: 260 }).setLatLng([station.lat, station.lon]).setContent(content).openOn(state.map);
+  }
+
+  function readStationsPreference() {
+    try {
+      return localStorage.getItem(STATIONS_VISIBLE_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  }
+
+  function saveStationsPreference(visible) {
+    try {
+      localStorage.setItem(STATIONS_VISIBLE_KEY, visible ? "1" : "0");
+    } catch {
+      /* The choice lasts for this visit only. */
+    }
   }
 
   function renderFiresNote() {

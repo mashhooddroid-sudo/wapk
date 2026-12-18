@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en" data-theme="dark">
 <head>
+  <script>/* Visitors on the old address move to weatherpk.com; the Android app's embedded map (?embed=1) stays. */if(location.hostname==='wapk.pages.dev'&&!/[?&]embed=1/.test(location.search))location.replace('https://weatherpk.com'+location.pathname.replace(/\.html$/,'').replace(/\/index$/,'/')+location.search+location.hash);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#050d20">
@@ -25,115 +26,104 @@
   <link rel="manifest" href="/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261217-51">
-  <link rel="stylesheet" href="radar.css?v=20261217-54">
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@200..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261218-1">
+  <link rel="stylesheet" href="radar.css?v=20261218-2">
 </head>
 <body>
-  <div class="atmosphere" aria-hidden="true">
-    <div class="ambient-orb orb-one"></div><div class="ambient-orb orb-two"></div><div class="ambient-orb orb-three"></div>
-    <svg class="ambient-waves" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="ambientRibbon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1a6be2" stop-opacity="0"/><stop offset=".52" stop-color="#45b7f7" stop-opacity=".5"/><stop offset="1" stop-color="#1680e8" stop-opacity="0"/></linearGradient></defs><path d="M-300 870C160 980 310 160 780 320S1210 1030 1690 220" fill="none" stroke="url(#ambientRibbon)" stroke-width="170"/><path d="M-300 790C160 900 310 80 780 240S1210 950 1690 140" fill="none" stroke="#8bd4ff" stroke-opacity=".13" stroke-width="1"/><path d="M-300 950C160 1060 310 240 780 400S1210 1110 1690 300" fill="none" stroke="#6ac5ff" stroke-opacity=".12" stroke-width="1"/></svg>
-    <div class="ambient-grain"></div>
-  </div>
-  <div id="cursorGlow" aria-hidden="true"></div>
-  <canvas id="cursorTrail" aria-hidden="true"></canvas>
+  <div class="sky" aria-hidden="true"><canvas id="sky"></canvas></div>
   <a class="skip-link" href="#overview">Skip to weather</a>
-  <aside id="savedPlaces" class="sidebar" aria-label="Navigation and saved places">
-    <a class="brand" href="#overview"><span class="brand-mark" data-icon="cloud"></span>Weather<span class="brand-dot">PK</span></a>
-    <div class="sidebar-heading">PAKISTAN WEATHER &amp; ALERTS</div>
-    <nav class="nav-links">
-      <a class="nav-link active" href="#overview"><span data-icon="grid"></span>Overview<span class="nav-indicator"></span></a>
-      <a class="nav-link" href="#hourlySection"><span data-icon="clock"></span>Hourly forecast</a>
-      <a class="nav-link" href="#weekSection"><span data-icon="calendar"></span>This week</a>
-      <a class="nav-link" href="#mapsView"><span data-icon="map"></span>Maps<span class="nav-indicator"></span></a>
-      <a class="nav-link" href="#outlookView"><span data-icon="layers"></span>Outlook<span class="nav-indicator"></span></a>
-      <a class="nav-link" href="#healthView"><span data-icon="heart"></span>Health<span class="nav-indicator"></span></a>
-    </nav>
-    <div class="saved-heading"><h2>Saved places</h2><span data-icon="bookmark"></span></div>
-    <div id="savedCities" class="saved-cities"></div>
-    <p id="emptySaved" class="empty-saved">Your favorite skies, all in one place. Save a city to keep it here.</p>
-    <div class="sidebar-note">
-      <div class="mini-sun" aria-hidden="true"></div>
-      <p>A little clarity<br>for your day.</p>
-      <span>Whatever the weather brings.</span>
-      <svg class="note-hills" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60Q45 5 110 43T200 25V80H0Z" fill="#418ac8" fill-opacity=".32"/><path d="M0 75Q60 35 120 57T200 42V80H0Z" fill="#59beed" fill-opacity=".25"/></svg>
-    </div>
-    <div class="sidebar-bottom">© 2026 WeatherPK</div>
-  </aside>
 
   <div class="app-shell">
-    <header class="topbar">
-      <a class="mobile-brand" href="#overview" aria-label="WeatherPK, home"><span data-icon="cloud"></span>WeatherPK</a>
+    <header id="topbar" class="topbar">
+      <a class="brand" href="#overview" aria-label="WeatherPK, home">WeatherPK</a>
+      <nav class="nav-links" aria-label="Main">
+        <a class="nav-link active" href="#overview">Forecast</a>
+        <a class="nav-link" href="#mapsView">Live map</a>
+        <a class="nav-link" href="#outlookView">Outlook</a>
+        <a class="nav-link" href="#healthView">Health</a>
+      </nav>
       <form id="searchForm" class="search" role="search" autocomplete="off">
         <span class="search-icon" data-icon="search"></span>
-        <input id="cityInput" type="search" placeholder="Explore a city…" aria-label="Search for a city" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off" spellcheck="false">
-        <kbd aria-hidden="true">Ctrl K</kbd>
+        <input id="cityInput" type="search" placeholder="Search a city" aria-label="Search for a city" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off" spellcheck="false">
         <div class="search-popover"><div id="results" class="results" role="listbox" aria-label="Matching cities" hidden></div><p id="searchMessage" class="search-message" role="status" aria-live="polite"></p></div>
       </form>
       <div class="toolbar-actions">
-        <button id="locationButton" class="location-button" type="button"><span data-icon="location"></span><span id="locationLabel">Current location</span></button>
+        <button id="locationButton" class="location-button" type="button" title="Use my location"><span data-icon="location"></span><span id="locationLabel">My location</span></button>
         <div id="unitControls" class="unit-controls" role="group" aria-label="Temperature units"><button type="button" data-unit="C" aria-pressed="true">°C</button><button type="button" data-unit="F" aria-pressed="false">°F</button></div>
         <button id="themeButton" class="icon-button theme-button" type="button" aria-label="Switch to light theme" title="Change theme"><span id="themeIcon" data-icon="sun"></span></button>
       </div>
-      <nav class="mobile-nav" aria-label="Weather sections"><a href="#overview">Overview</a><a href="#hourlySection">Hourly</a><a href="#weekSection">This week</a><a href="#mapsView">Maps</a><a href="#outlookView">Outlook</a><a href="#healthView">Health</a><a href="#savedPlaces">Saved places</a></nav>
     </header>
+    <nav class="mobile-nav" aria-label="Main"><a href="#overview"><span data-icon="sun"></span>Forecast</a><a href="#mapsView"><span data-icon="map"></span>Live map</a><a href="#outlookView"><span data-icon="calendar"></span>Outlook</a><a href="#healthView"><span data-icon="heart"></span>Health</a></nav>
 
-    <main id="overview" class="main-content">
-      <div class="page-heading">
-        <div><p class="eyebrow">CURRENT WEATHER &amp; FORECAST</p><h1 id="placeName">Islamabad</h1><p class="place-meta"><span data-icon="pin"></span><span id="placeRegion">Pakistan</span><span class="meta-divider">/</span><span id="dateLine">Finding your forecast…</span></p></div>
-        <button id="saveButton" class="save-button" type="button" aria-pressed="false"><span data-icon="bookmark"></span><span id="saveLabel">Save city</span></button>
-      </div>
-      <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden><span id="statusText"></span><button id="retryButton" type="button">Try again<span data-icon="refresh"></span></button></div>
-
-      <div id="weatherContent" aria-busy="true">
-        <div class="forecast-grid">
-          <div class="forecast-primary">
-            <section class="current-card" aria-labelledby="currentHeading">
-              <svg class="landscape" viewBox="0 0 900 360" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="heroRibbon" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#5ed4ff" stop-opacity=".02"/><stop offset=".5" stop-color="#5daeff" stop-opacity=".34"/><stop offset="1" stop-color="#1959b9" stop-opacity=".02"/></linearGradient></defs><path d="M290 410C500 320 470 150 660 190S780 410 1010 240" stroke="url(#heroRibbon)" stroke-width="110" fill="none"/><path d="M290 355C500 265 470 95 660 135S780 355 1010 185" stroke="#98ddff" stroke-opacity=".24" stroke-width="1.1" fill="none"/><path d="M290 465C500 375 470 205 660 245S780 465 1010 295" stroke="#60acff" stroke-opacity=".19" stroke-width="1" fill="none"/></svg>
-              <div class="hero-lens" aria-hidden="true"></div>
-              <div class="current-heading"><h2 id="currentHeading"><span class="status-dot"></span>Current weather</h2><span class="current-pill" id="timezoneLabel">Local time</span></div>
-              <div class="current-body"><div class="current-reading"><div class="temperature" id="temperature">—</div><p id="condition">Loading your forecast…</p><p class="feels">Feels like <span id="feelsLike">—</span><span class="feels-separator">·</span><span id="highLow">High — / Low —</span></p><p id="currentSource" class="current-source"></p></div><div id="heroArt" class="hero-art" aria-hidden="true"></div></div>
-              <p id="heroInsight" class="hero-insight">A fresh outlook is on its way.</p>
-              <div class="current-bottom"><div><span data-icon="droplet"></span>Precipitation <strong id="rainValue">—</strong></div><div><span data-icon="wind"></span>Pressure <strong id="pressureValue">—</strong></div></div>
-            </section>
-
-            <section id="hourlySection" class="card hourly-card" aria-labelledby="hourlyHeading">
-              <div class="section-heading"><div><h2 id="hourlyHeading">The next 24 hours</h2><p id="chartCaption">Your day, hour by hour</p></div><div id="chartTabs" class="chart-tabs" role="group" aria-label="Chart metric"><button type="button" data-metric="temperature" aria-pressed="true">Temperature</button><button type="button" data-metric="rain" aria-pressed="false">Rain</button></div></div>
-              <div class="chart-wrap"><svg id="chart" viewBox="0 0 760 130" width="760" height="130" role="img" aria-label="Hourly forecast chart"></svg></div>
-              <div id="hourly" class="hourly-scroll" tabindex="0" aria-label="Hourly forecast; scroll horizontally for more hours"><p class="empty-state">Loading hourly outlook…</p></div>
-              <p class="scroll-hint">Scroll to explore the full day <span data-icon="chevron-right"></span></p>
-            </section>
-          </div>
-
-          <section id="weekSection" class="card week-card" aria-labelledby="weekHeading">
-            <div class="section-heading"><div><h2 id="weekHeading">The week ahead</h2><p>A little planning goes a long way.</p></div><span class="section-icon" data-icon="calendar"></span></div>
-            <div class="week-labels"><span>DAY</span><span>CHANCE OF RAIN</span><span>LOW / HIGH</span></div>
-            <div id="week" class="week-list"><p class="empty-state">Loading seven-day outlook…</p></div>
-            <div id="dayDetails" class="day-details" aria-live="polite"><span data-icon="sun"></span><p>Select a day for a closer look.</p></div>
-            <p class="week-note">Tap any day to explore the details.</p>
-          </section>
+    <main id="overview" class="home">
+      <section class="hero" aria-labelledby="placeName">
+        <div id="savedCities" class="places" role="group" aria-label="Popular places"></div>
+        <div class="hero-now">
+          <div class="hero-place"><h1 id="placeName">Islamabad</h1><button id="saveButton" class="save-place" type="button" aria-pressed="false"><span data-icon="bookmark"></span><span id="saveLabel">Save</span></button></div>
+          <p class="place-meta"><span id="placeRegion">Pakistan</span><span id="dateLine">Finding your forecast…</span><span id="timezoneLabel"></span></p>
+          <div class="temperature" id="temperature">—</div>
+          <p id="condition" class="condition">Loading your forecast…</p>
+          <p class="feels"><span id="highLow">High —, low —</span><span>Feels like <span id="feelsLike">—</span></span></p>
+          <p id="heroInsight" class="hero-insight">A fresh outlook is on its way.</p>
+          <div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden><span id="statusText"></span><button id="retryButton" type="button">Try again</button></div>
         </div>
+        <div id="hourlySection" class="hours" role="group" aria-label="The next 24 hours">
+          <div class="hours-bar">
+            <button id="hourPlay" class="play" type="button" aria-label="Play the next 24 hours"></button>
+            <input id="hourRange" type="range" min="0" max="23" step="1" value="0" aria-label="Hour">
+            <button id="hourNow" class="hour-now" type="button" hidden>Back to now</button>
+          </div>
+          <div id="hourScroll" class="hour-scroll">
+            <div id="hourStrip" class="hour-strip">
+              <div class="chart-wrap"><svg id="chart" viewBox="0 0 24 100" preserveAspectRatio="none" role="img" aria-label="Hourly forecast chart"></svg><span id="hourMarker" class="hour-marker" aria-hidden="true" hidden></span></div>
+              <div id="hourly" class="hourly"></div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-        <div class="highlights-heading"><h2>Today’s highlights</h2><span>The details that make a difference</span></div>
-        <section class="highlights-grid" aria-label="Today's weather details">
-          <article class="card highlight wind-card"><h3><span data-icon="wind"></span>Wind status</h3><div class="wind-reading"><div><p id="windValue" class="metric">—</p><p id="windDescription" class="metric-note">Waiting for wind data</p></div><div class="compass" aria-hidden="true"><span class="north">N</span><span class="east">E</span><span class="south">S</span><span class="west">W</span><div id="compassNeedle" class="compass-needle"></div><i></i></div></div></article>
-          <article class="card highlight"><h3><span data-icon="sun"></span>UV index</h3><p id="uvValue" class="metric">—</p><div class="meter uv-meter"><span id="uvMeter"></span></div><p id="uvDescription" class="metric-note">Current UV exposure</p></article>
-          <article class="card highlight"><h3><span data-icon="droplet"></span>Humidity</h3><p id="humidityValue" class="metric">—</p><div class="meter humidity-meter"><span id="humidityMeter"></span></div><p id="humidityDescription" class="metric-note">Relative humidity and dew point</p></article>
-          <article class="card highlight sun-card"><h3><span data-icon="sunrise"></span>Sunrise & sunset</h3><div class="sun-arc" aria-hidden="true"><svg viewBox="0 0 240 74"><path d="M20 66A100 100 0 0 1 200 0" fill="none" opacity="0"/><path d="M20 66Q120-48 220 66" fill="none" stroke="currentColor" stroke-dasharray="4 5" stroke-width="1.5"/><path d="M12 66H228" stroke="currentColor" stroke-opacity=".3"/><circle id="sunProgress" cx="120" cy="9" r="7" fill="#edb24f" stroke="#fff2ca" stroke-width="5"/></svg></div><div class="sun-times"><div><span>Sunrise</span><strong id="sunriseValue">—</strong></div><div><span>Sunset</span><strong id="sunsetValue">—</strong></div></div><p id="daylightValue" class="metric-note">Daylight duration</p></article>
-          <article class="card highlight"><h3><span data-icon="eye"></span>Visibility</h3><p id="visibilityValue" class="metric">—</p><div class="visibility-lines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p id="visibilityDescription" class="metric-note">How far you can see</p></article>
-          <article class="card highlight air-card"><h3><span data-icon="leaf"></span>Air quality</h3><p id="airValue" class="metric">—</p><div class="meter air-meter"><span id="airMeter"></span></div><p id="airDescription" class="metric-note">US air quality index</p></article>
+      <div id="weatherContent" class="sheet" aria-busy="true">
+        <section id="weekSection" class="week" aria-labelledby="weekHeading">
+          <div class="week-summary"><h2 id="weekHeading">The week ahead</h2><div id="dayDetails" class="day-details" aria-live="polite"></div></div>
+          <div id="week" class="week-list"></div>
         </section>
 
-        <section id="metarSection" class="card metar-card" aria-labelledby="metarHeading">
-          <div class="section-heading"><div><h2 id="metarHeading">Airport observation</h2><p>The latest METAR report from the nearest airport.</p></div><span id="metarCategory" class="flight-category" hidden></span></div>
+        <section class="now" aria-labelledby="nowHeading">
+          <div class="section-head"><h2 id="nowHeading">Right now</h2><p id="currentSource" class="current-source"></p></div>
+          <div class="now-grid">
+            <article class="stat"><h3>Wind</h3><p id="windValue" class="metric">—</p><p id="windDescription" class="metric-note">Waiting for wind data</p><div class="compass" aria-hidden="true"><div id="compassNeedle" class="compass-needle"></div><span>N</span></div></article>
+            <article class="stat"><h3>Air quality</h3><p id="airValue" class="metric">—</p><p id="airDescription" class="metric-note">US air quality index</p><div class="meter air-meter" aria-hidden="true"><span id="airMeter"></span></div></article>
+            <article class="stat"><h3>Humidity</h3><p id="humidityValue" class="metric">—</p><p id="humidityDescription" class="metric-note">Relative humidity and dew point</p><div class="meter" aria-hidden="true"><span id="humidityMeter"></span></div></article>
+            <article class="stat"><h3>UV index</h3><p id="uvValue" class="metric">—</p><p id="uvDescription" class="metric-note">Current UV exposure</p><div class="meter uv-meter" aria-hidden="true"><span id="uvMeter"></span></div></article>
+            <article class="stat"><h3>Chance of rain this hour</h3><p id="rainValue" class="metric">—</p></article>
+            <article class="stat"><h3>Visibility</h3><p id="visibilityValue" class="metric">—</p><p id="visibilityDescription" class="metric-note">How far you can see</p></article>
+            <article class="stat"><h3>Pressure</h3><p id="pressureValue" class="metric">—</p></article>
+            <article class="stat sun-stat"><h3 class="radar-sr-only">Sunrise and sunset</h3><svg class="sun-arc" viewBox="0 0 240 74" aria-hidden="true"><path d="M20 66Q120-48 220 66" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 66H236" stroke="currentColor" stroke-opacity=".4"/><circle id="sunProgress" cx="120" cy="9" r="7"/></svg><div class="sun-times"><p>Sunrise <strong id="sunriseValue">—</strong></p><p>Sunset <strong id="sunsetValue">—</strong></p></div><p id="daylightValue" class="metric-note">Daylight duration</p></article>
+          </div>
+        </section>
+
+        <section id="pakistanSection" class="pakistan is-loading" aria-labelledby="pakistanHeading">
+          <div class="pakistan-copy">
+            <h2 id="pakistanHeading">Across Pakistan</h2>
+            <p id="terrainStory" class="terrain-story" aria-live="polite">Loading the country…</p>
+            <div id="terrainLayers" class="switch" role="group" aria-label="Show on the model"><button type="button" data-layer="temperature" aria-pressed="true">Temperature</button><button type="button" data-layer="rain" aria-pressed="false">Rain and snow</button><button type="button" data-layer="land" aria-pressed="false">Land</button></div>
+            <div class="terrain-city"><p id="terrainPlace" class="terrain-name"></p><p id="terrainTemperature" class="terrain-temperature"></p><p id="terrainDetail"></p><div class="terrain-links"><button id="terrainOpen" class="button" type="button">Open city</button><a class="button is-plain" href="#mapsView">Open the live map</a></div></div>
+          </div>
+          <div class="terrain-stage"><canvas id="terrain" role="img" aria-label="3D model of Pakistan with the forecast on it. Drag to turn it."></canvas><div id="terrainPins" class="terrain-pins"></div></div>
+          <div class="terrain-time"><button id="terrainPlay" class="play" type="button" aria-label="Play the week"><span data-icon="play"></span></button><div id="terrainDays" class="terrain-days" role="group" aria-label="Day"></div><p class="terrain-note">Drag the model to turn it. Mountains are drawn taller than they are.</p></div>
+        </section>
+
+        <section id="metarSection" class="metar" aria-labelledby="metarHeading">
+          <div class="section-head"><div><h2 id="metarHeading">Airport report</h2><p>The latest METAR from the nearest airport.</p></div><span id="metarCategory" class="flight-category" hidden></span></div>
           <div id="metarBody" class="metar-body" aria-live="polite"><p class="empty-state">Finding the nearest airport report…</p></div>
         </section>
+        <p class="updated"><span id="lastUpdated">Updating…</span><button id="refreshButton" type="button">Refresh</button></p>
       </div>
-      <footer class="footer"><p><span class="status-dot"></span><span id="lastUpdated">Connecting to forecast data</span><button id="refreshButton" type="button" aria-label="Refresh weather" title="Refresh weather"><span data-icon="refresh"></span></button></p><p>Forecasts by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a><span class="footer-dot">·</span>Air quality by CAMS<span class="footer-dot">·</span>Airport METAR via Travel Weather API</p></footer>
     </main>
     <section id="outlookView" class="main-content outlook-view" role="main" aria-labelledby="outlookHeading" hidden>
       <div class="page-heading">
-        <div><p class="eyebrow">7-DAY OUTLOOK</p><h1 id="outlookHeading" tabindex="-1">Pakistan weather outlook</h1><p class="radar-intro">The week ahead, region by region: rain, storms, snowline and temperatures from WeatherPK's forecast.</p></div>
+        <div><h1 id="outlookHeading" tabindex="-1">Pakistan weather outlook</h1><p class="radar-intro">The week ahead, region by region: rain, storms, snowline and temperatures from WeatherPK's forecast.</p></div>
         <div class="outlook-actions">
           <div class="outlook-lang" role="group" aria-label="Language"><button type="button" data-outlook-lang="en" aria-pressed="true">English</button><button type="button" data-outlook-lang="ur" aria-pressed="false" lang="ur">اردو</button></div>
           <button id="outlookRefresh" class="save-button" type="button"><span data-icon="refresh"></span><span id="outlookUpdated">Refresh</span></button>
@@ -143,7 +133,7 @@
     </section>
     <section id="healthView" class="main-content health-view" role="main" aria-labelledby="healthHeading" aria-busy="false" hidden>
       <div class="page-heading">
-        <div><p class="eyebrow">HEALTH &amp; SAFETY</p><h1 id="healthHeading" tabindex="-1">Health<span id="healthPlace" class="radar-country">Your location</span></h1><p class="radar-intro">Air quality, pollen, seasonal diseases and weather health alerts.</p></div>
+        <div><h1 id="healthHeading" tabindex="-1">Health in <span id="healthPlace">your area</span></h1><p class="radar-intro">Air quality, pollen, seasonal diseases and weather health alerts.</p></div>
         <button id="healthRefresh" class="save-button" type="button"><span data-icon="refresh"></span><span id="healthUpdated">Refresh</span></button>
       </div>
 
@@ -168,11 +158,11 @@
           <div id="healthAlerts" class="health-alerts" aria-live="polite"><p class="empty-state">Checking for alerts…</p></div>
         </aside>
       </div>
-      <footer class="footer"><p>Air quality by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CAMS)<span class="footer-dot">·</span>Pollen by Pakistan Meteorological Department (<a href="https://weather.gov.pk/rnd/pollen-data" target="_blank" rel="noopener noreferrer">Islamabad</a>, <a href="https://ffd.pmd.gov.pk/pollen" target="_blank" rel="noopener noreferrer">Lahore</a>)<span class="footer-dot">·</span>Health guidance is general information, not medical advice.</p></footer>
+      <p class="updated">Health guidance is general information, not medical advice.</p>
     </section>
     <section id="mapsView" class="main-content radar-view" role="main" aria-labelledby="mapsHeading" hidden>
       <div class="page-heading radar-page-heading">
-        <div><p class="eyebrow">WEATHER IN MOTION</p><h1 id="mapsHeading" tabindex="-1">Weather map<span class="radar-country">Pakistan &amp; region</span></h1><p class="radar-intro">ECMWF forecast, PMD radar and live lightning.</p></div>
+        <div><h1 id="mapsHeading" tabindex="-1">Weather map<span class="radar-country">Pakistan &amp; region</span></h1><p class="radar-intro">Forecast, radar and live lightning on one map.</p></div>
         <a class="radar-button radar-back" href="#overview"><span data-icon="chevron-left"></span>Back to weather</a>
       </div>
       <p id="radarViewStatus" class="radar-view-status" role="status" hidden></p>
@@ -204,6 +194,8 @@
           </div>
           <div class="rail-group" aria-label="Observations">
             <button id="radarStrikesToggle" class="rail-item" type="button" aria-pressed="true"><span data-icon="bolt"></span><span id="radarStrikesLabel">Lightning</span></button>
+            <label class="rail-item rail-check"><input id="radarStationsToggle" type="checkbox" checked><span data-icon="thermometer"></span><span>Stations</span></label>
+            <p id="radarStationsNote" class="rail-note" aria-live="polite" hidden></p>
             <label class="rail-item rail-check"><input id="radarPmdToggle" type="checkbox" checked><span data-icon="radar"></span><span>Radar</span></label>
             <label class="rail-item rail-check"><input id="radarFiresToggle" type="checkbox"><span data-icon="fire"></span><span>Fires</span></label>
             <label id="radarFiresWindowWrap" class="rail-select rail-fires-window" hidden><span class="radar-sr-only">Fires seen in the last</span><select id="radarFiresWindow" aria-label="Fires seen in the last" title="Fires seen in the last"><option value="24" selected>Last 24 hours</option><option value="48">Last 48 hours</option><option value="72">Last 72 hours</option></select></label>
@@ -256,7 +248,7 @@
           <details class="radar-control-group"><summary>Satellite<span data-icon="chevron-right"></span></summary><div class="radar-control-body">
             <p id="radarWeatherLayerStatus" class="radar-hint" aria-live="polite">Satellite images are off. Turn on Satellite in the layer list.</p>
             <label class="radar-field-label" for="radarWeatherOpacityInput">Radar and satellite opacity</label><input id="radarWeatherOpacityInput" type="range" min="20" max="100" step="5" value="70">
-            <p class="radar-hint">Meteosat images from EUMETSAT, updated every 15 minutes. At night Visible and Natural colour show infrared clouds; Convection needs daylight.</p>
+            <p class="radar-hint">Images update every 15 minutes. At night Visible and Natural colour show infrared clouds; Convection needs daylight.</p>
           </div></details>
           <details class="radar-control-group"><summary>Updates &amp; alerts<span data-icon="chevron-right"></span></summary><div class="radar-control-body">
             <label class="radar-switch"><input id="radarAutoRefreshToggle" type="checkbox" checked><span>Refresh lightning every 15 minutes</span></label><label class="radar-switch"><input id="radarSoundToggle" type="checkbox"><span>Sound for nearby strikes</span></label><button id="radarNotificationButton" class="radar-button radar-wide-button" type="button">Enable browser alerts</button><p class="radar-hint">Updates and monitoring pause when you leave Maps.</p>
@@ -269,7 +261,7 @@
 
       <section class="lightning-section" aria-labelledby="radarMapHeadline">
         <div class="lightning-heading">
-          <div><p class="eyebrow">LIVE LIGHTNING</p><h2 id="radarMapHeadline">Your lightning outlook</h2><p id="radarMapSubline">Preparing the map and the latest available strikes.</p></div>
+          <div><h2 id="radarMapHeadline">Your lightning outlook</h2><p id="radarMapSubline">Preparing the map and the latest available strikes.</p></div>
           <div class="radar-connection">
             <div class="radar-connection-copy" role="status"><span class="live-dot warning" aria-hidden="true"></span><span id="radarConnectionStatus">Ready to connect</span></div>
             <div class="radar-connection-actions"><span id="radarLastUpdated">Not refreshed yet</span><button id="radarRefreshButton" class="radar-button" type="button"><span data-icon="refresh"></span>Refresh</button></div>
@@ -284,17 +276,17 @@
         <div class="radar-legend" aria-label="Strike age legend"><span><i class="legend-dot fresh"></i>0–5 min</span><span><i class="legend-dot recent"></i>5–15 min</span><span><i class="legend-dot older"></i>Older</span><span><i class="legend-ring"></i>Monitor radius</span></div>
         <div class="lightning-grid">
           <section class="card radar-timeline" aria-labelledby="radarTimelineHeading">
-            <div class="radar-section-heading"><div><p class="eyebrow">LOOK BACK IN TIME</p><h2 id="radarTimelineHeading">Lightning timeline</h2></div><div class="radar-timeline-ranges" role="group" aria-label="Timeline playback range"><button class="active" type="button" data-timeline-hours="24" aria-pressed="true">24h</button><button type="button" data-timeline-hours="12" aria-pressed="false">12h</button><button type="button" data-timeline-hours="6" aria-pressed="false">6h</button><button type="button" data-timeline-hours="1" aria-pressed="false">1h</button></div></div>
+            <div class="radar-section-heading"><div><h2 id="radarTimelineHeading">Lightning timeline</h2></div><div class="radar-timeline-ranges" role="group" aria-label="Timeline playback range"><button class="active" type="button" data-timeline-hours="24" aria-pressed="true">24h</button><button type="button" data-timeline-hours="12" aria-pressed="false">12h</button><button type="button" data-timeline-hours="6" aria-pressed="false">6h</button><button type="button" data-timeline-hours="1" aria-pressed="false">1h</button></div></div>
             <div id="radarTimelineBars" class="timeline-bars" aria-label="Lightning activity by checkpoint"></div>
             <div class="radar-timeline-controls"><button id="radarTimelinePlayButton" class="radar-button radar-primary-button" type="button" aria-label="Play timeline">Play</button><input id="radarTimelineSlider" type="range" min="0" max="95" value="95" step="1" aria-label="Timeline checkpoint"><button id="radarLatestTimelineButton" class="radar-button" type="button">Latest</button></div>
             <div class="radar-timeline-meta"><strong id="radarTimelineLabel">Latest</strong><span id="radarTimelineRangeLabel">Last 24 hours · 15 minute steps</span></div><p id="radarTimelineWindow" class="radar-hint">Previous 15 minutes ending at the latest available checkpoint.</p>
           </section>
-          <div class="card radar-insight-card"><p class="eyebrow">YOUR MONITORED AREA</p><section id="radarAlertCard" class="alert-card" aria-live="polite"><h2 id="radarAlertTitle">Waiting for strike data</h2><p id="radarAlertText">Choose a place to see strikes within your monitoring radius.</p></section><p class="radar-safety-note">Coverage and updates can be delayed. This map is not an official warning service.</p></div>
+          <div class="card radar-insight-card"><section id="radarAlertCard" class="alert-card" aria-live="polite"><h2 id="radarAlertTitle">Waiting for strike data</h2><p id="radarAlertText">Choose a place to see strikes within your monitoring radius.</p></section><p class="radar-safety-note">Coverage and updates can be delayed. This map is not an official warning service.</p></div>
           <section class="card radar-insight-card" aria-labelledby="radarNearbyHeading"><div class="radar-section-heading"><h2 id="radarNearbyHeading">Nearby strikes</h2><button id="radarClearAlertsButton" class="radar-button radar-small-button" type="button">Acknowledge</button></div><div id="radarAlertList" class="radar-feed-list"><p class="empty-state">Nearby strikes will appear here.</p></div></section>
           <section class="card radar-insight-card" aria-labelledby="radarFeedHeading"><div class="radar-section-heading"><h2 id="radarFeedHeading">Latest feed</h2><span class="radar-feed-tag">PK</span></div><div id="radarFeedList" class="radar-feed-list"><p class="empty-state">Waiting for the lightning feed.</p></div></section>
         </div>
       </section>
-      <footer class="radar-footer"><div><span id="radarFeedDate">Feed date: —</span><span id="radarNewestStrike">Newest strike: —</span></div><p id="radarTimezoneNote">Strike times: Pakistan Standard Time (UTC+05)</p><p class="radar-credit">Forecast: Contains modified Copernicus/ECMWF open data, © ECMWF (CC-BY-4.0).</p><a href="https://lightning-weatherx.pages.dev/pk/" target="_blank" rel="noopener noreferrer">Lightning Weather X<span data-icon="arrow-up-right"></span></a></footer>
+      <footer class="radar-footer"><div><span id="radarFeedDate">Feed date: —</span><span id="radarNewestStrike">Newest strike: —</span></div><p id="radarTimezoneNote">Strike times: Pakistan Standard Time (UTC+05)</p></footer>
       <div id="radarToastStack" class="radar-toast-stack" aria-live="polite" aria-atomic="false"></div>
     </section>
   </div>
@@ -305,24 +297,36 @@
         <p>Forecasts, radar, lightning and air quality for Pakistan, in one place.</p>
       </div>
       <nav aria-label="Weather"><h2>Weather</h2><a href="/#overview">Forecast</a><a href="/#mapsView">Weather map</a><a href="/#outlookView">7-day outlook</a><a href="/#healthView">Health</a></nav>
-      <nav aria-label="Company"><h2>WeatherPK</h2><a href="/about">About</a><a href="/about#data-sources">Data sources</a><a href="mailto:info@weatherpk.com">Contact</a></nav>
+      <nav aria-label="Company"><h2>WeatherPK</h2><a href="/about">About</a><a href="/about#data-sources">Data licences</a><a href="mailto:info@weatherpk.com">Contact</a></nav>
       <nav aria-label="Legal"><h2>Legal</h2><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></nav>
     </div>
     <p class="site-footer-notice">WeatherPK is an independent service, not an official warning service. For official warnings, follow the <a href="https://weather.gov.pk/" target="_blank" rel="noopener noreferrer">Pakistan Meteorological Department</a> and your local disaster management authority.</p>
     <p class="site-footer-legal">© 2026 WeatherPK. All rights reserved. Weather data and maps belong to their respective providers.</p>
   </footer>
+  <dialog id="dayPanel" class="day-panel" aria-labelledby="dayPanelTitle">
+    <div class="panel-card">
+      <header class="panel-head">
+        <div><h2 id="dayPanelTitle">Day</h2><p id="dayPanelPlace"></p></div>
+        <button id="dayPanelClose" class="panel-close" type="button" aria-label="Close"><span data-icon="close"></span></button>
+        <div id="dayPanelDays" class="panel-days" role="group" aria-label="Day"></div>
+      </header>
+      <div id="dayPanelBody" class="panel-body"></div>
+    </div>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="icons.js?v=20261110-44"></script>
+  <script src="icons.js?v=20261218-1"></script>
   <script src="weather-logic.js?v=20261113-1"></script>
-  <script src="app.js?v=20261113-1"></script>
-  <script src="forecast.js?v=20261217-66"></script>
+  <script src="app.js?v=20261218-2"></script>
+  <script src="forecast.js?v=20261218-1"></script>
   <script src="globe.js?v=20261110-3"></script>
-  <script src="radar.js?v=20261217-77"></script>
+  <script src="radar.js?v=20261218-2"></script>
   <script src="imdradar.js?v=20261107-67"></script>
-  <script src="pointforecast.js?v=20261217-5"></script>
-  <script src="health.js?v=20261028-8"></script>
-  <script src="outlook.js?v=20261217-2"></script>
-  <script src="views.js?v=20261217-12"></script>
-  <script src="effects.js?v=glass-1"></script>
+  <script src="pointforecast.js?v=20261218-1"></script>
+  <script src="health.js?v=20261218-1"></script>
+  <script src="outlook.js?v=20261218-1"></script>
+  <script src="views.js?v=20261218-1"></script>
+  <script src="sky.js?v=20261218-1"></script>
+  <script src="terrain.js?v=20261218-1"></script>
+  <script src="home.js?v=20261218-1"></script>
 </body>
 </html>

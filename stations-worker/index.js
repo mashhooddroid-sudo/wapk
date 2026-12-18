@@ -1,0 +1,167 @@
+// WeatherPK station feed.
+// Every 5 minutes the cron signs in to the station network's dashboard, reads its live feed, checks the
+// readings and stores a compact list in KV. The website asks GET /stations for that list.
+// The sign-in and the dashboard's address are Worker secrets (STATIONS_BASE, STATIONS_USER, STATIONS_PASS),
+// never in this code.
+
+// Networks shown on WeatherPK (the feed also carries air-quality sensors, which are left out).
+const NETWORKS = new Set(['Davis', 'Ecowitt', 'WU', 'GLOF', 'IMD', 'PMD', 'Others', 'Dynasys', 'Zomato']);
+const RAIN_ONLY = new Set(['Dynasys', 'Zomato']);
+// Column numbers in the dashboard's feed, once its rows are put back in order.
+const COL = {
+  id: 0, name: 1, lat: 2, lon: 3, network: 4, temp: 5, dew: 25, humidity: 73, wind: 91, windDir: 92,
+  gust: 95, rain24h: 105, rainToday: 106, rainRate: 121, pressure: 127, synced: 161, pressureSynced: 162
+};
+const KEEP_HOURS = 3; // Older readings are dropped.
+const KV_KEY = 'stations:v1';
+const ALLOWED_ORIGINS = [/^https:\/\/(www\.)?weatherpk\.com$/, /^https:\/\/([a-z0-9-]+\.)?wapk\.pages\.dev$/, /^http:\/\/localhost(:\d+)?$/, /^http:\/\/127\.0\.0\.1(:\d+)?$/];
+
+export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(refresh(env));
+  },
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('origin') || '';
+    const cors = ALLOWED_ORIGINS.some((pattern) => pattern.test(origin))
+      ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET', 'access-control-max-age': '86400' } });
+    if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+    if (url.pathname !== '/stations') return new Response('Not found', { status: 404 });
+
+    const cache = caches.default;
+    const cacheKey = new Request(`${url.origin}/stations`);
+    let response = await cache.match(cacheKey);
+    if (!response) {
+      let stored = await env.STATIONS.get(KV_KEY, 'json');
+      // If the cron has not run for 15 minutes, refresh now (and keep the old list if that fails).
+      if (!stored || Date.now() - stored.updated > 15 * 60000) {
+        try { stored = await refresh(env); } catch (error) { console.log('refresh failed', error.message); }
+      }
+      if (!stored) return json({ error: 'Station readings are not available right now.' }, 503, cors);
+      response = json(stored, 200, { 'cache-control': 'public, max-age=60' });
+      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    }
+    const out = new Response(response.body, response);
+    for (const [key, value] of Object.entries(cors)) out.headers.set(key, value);
+    // The edge keeps its copy for a minute; browsers ask again each time (the zone's 4-hour browser cache
+    // setting would otherwise stretch max-age=60 to 4 hours).
+    out.headers.set('cache-control', 'no-cache');
+    return out;
+  }
+};
+
+function json(body, status, headers = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', ...headers } });
+}
+
+async function refresh(env) {
+  const rows = await readFeed(env);
+  const stations = clean(rows);
+  if (stations.length < 20) throw new Error(`only ${stations.length} usable stations; keeping the previous list`);
+  const payload = { updated: Date.now(), stations };
+  await env.STATIONS.put(KV_KEY, JSON.stringify(payload));
+  return payload;
+}
+
+async function readFeed(env) {
+  const base = String(env.STATIONS_BASE || '').replace(/\/+$/, '');
+  if (!base || !env.STATIONS_USER || !env.STATIONS_PASS) throw new Error('station secrets are missing');
+  const agent = { 'user-agent': 'WeatherPK station reader' };
+  const login = await fetch(`${base}/login`, {
+    method: 'POST', redirect: 'manual',
+    headers: { ...agent, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ username: env.STATIONS_USER, password: env.STATIONS_PASS })
+  });
+  const cookie = login.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  if (login.status !== 302 || /error=/.test(login.headers.get('location') || '') || !cookie) throw new Error(`sign-in failed (${login.status})`);
+
+  const page = await fetch(`${base}/Realtime`, { headers: { ...agent, cookie } });
+  const match = (await page.text()).match(/__WW_BOOT__\s*=\s*(\{.*?\})\s*;/s);
+  if (!page.ok || !match) throw new Error(`dashboard page changed (${page.status})`);
+  const boot = JSON.parse(match[1]);
+  if (!Array.isArray(boot.perm)) throw new Error('dashboard column order missing');
+
+  const feed = await fetch(base + (boot.endpoint || '/feed/current'), {
+    headers: { ...agent, cookie, 'x-requested-with': 'XMLHttpRequest', 'x-ww-token': boot.token || '' }
+  });
+  if (!feed.ok) throw new Error(`feed ${feed.status}`);
+  const { rows } = await feed.json();
+  return (rows || []).map((wire) => {
+    const row = new Array(boot.perm.length);
+    boot.perm.forEach((to, from) => { row[to] = wire[from]; });
+    return row;
+  });
+}
+
+const MONTHS = { January: 0, February: 1, March: 2, April: 3, May: 4, June: 5, July: 6, August: 7, September: 8, October: 9, November: 10, December: 11 };
+// The feed writes times like "06:47 AM, 18 December" in Pakistan time (UTC+5), without a year.
+function syncedAt(value, now) {
+  const m = /^(\d{1,2}):(\d{2}) (AM|PM), (\d{1,2}) ([A-Za-z]+)/.exec(String(value || ''));
+  if (!m || !(m[5] in MONTHS)) return null;
+  const hour = (Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0);
+  const at = (year) => Date.UTC(year, MONTHS[m[5]], Number(m[4]), hour - 5, Number(m[2]));
+  const year = new Date(now).getUTCFullYear();
+  return at(year) > now + 3600000 ? at(year - 1) : at(year);
+}
+
+const num = (value, min, max) => (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null);
+const round = (value, step = 10) => (value === null ? null : Math.round(value * step) / step);
+
+function clean(rows) {
+  const now = Date.now();
+  const list = [];
+  const seen = new Set();
+  for (const row of rows) {
+    const network = row[COL.network];
+    if (!NETWORKS.has(network)) continue;
+    const lat = num(row[COL.lat], 5, 45), lon = num(row[COL.lon], 55, 95);
+    const at = syncedAt(row[COL.synced], now);
+    if (lat === null || lon === null || !at || now - at > KEEP_HOURS * 3600000) continue;
+    const rainOnly = RAIN_ONLY.has(network);
+    const station = {
+      id: String(row[COL.id] ?? `${lat},${lon}`),
+      name: String(row[COL.name] || 'Weather station').trim().slice(0, 80),
+      lat: round(lat, 1e4), lon: round(lon, 1e4), at,
+      kind: rainOnly ? 'rain' : 'full',
+      temp: rainOnly ? null : round(num(row[COL.temp], -45, 55)),
+      dew: rainOnly ? null : round(num(row[COL.dew], -60, 40)),
+      humidity: rainOnly ? null : round(num(row[COL.humidity], 1, 100), 1),
+      wind: rainOnly ? null : round(num(row[COL.wind], 0, 200)),
+      windDir: rainOnly ? null : round(num(row[COL.windDir], 0, 360), 1),
+      gust: rainOnly ? null : round(num(row[COL.gust], 0, 250)),
+      pressure: rainOnly ? null : round(num(row[COL.pressure], 870, 1090)),
+      rainRate: round(num(row[COL.rainRate], 0, 400)),
+      rainToday: round(num(row[COL.rainToday], 0, 1000)),
+      rain24h: round(num(row[COL.rain24h], 0, 1000))
+    };
+    if (station.dew !== null && station.temp !== null && station.dew > station.temp + 0.5) station.dew = null;
+    if (station.temp === null && station.rainRate === null && station.rainToday === null) continue;
+    const key = `${station.lat},${station.lon},${station.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(station);
+  }
+  dropOutliers(list);
+  return list;
+}
+
+// A temperature far from every nearby station's (more than 8 °C from the median within 30 km) is a sensor fault.
+function dropOutliers(list) {
+  const withTemp = list.filter((s) => s.temp !== null);
+  const bad = [];
+  for (const station of withTemp) {
+    const near = withTemp.filter((other) => other !== station && km(station, other) < 30).map((other) => other.temp).sort((a, b) => a - b);
+    if (near.length < 3) continue;
+    const median = near[Math.floor(near.length / 2)];
+    if (Math.abs(station.temp - median) > 8) bad.push(station);
+  }
+  for (const station of bad) { station.temp = null; station.dew = null; station.humidity = null; }
+}
+
+function km(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}

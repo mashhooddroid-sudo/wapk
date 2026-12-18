@@ -59,48 +59,47 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="ui-icon">${paths[name] || paths.cloud}</svg>`;
   }
 
+  // Weather icons: plain flat shapes without outlines. Clouds take --icon-cloud so they show on light and dark pages
+  // (the fallback is for the map, which draws them as pictures).
+  const GOLD = "#F5B63A", MOON = "var(--icon-moon,#C9D3DE)", WATER = "#3E8FE0", ICE = "var(--icon-ice,#8FC3EC)";
   const sun = (small = false) => small
-    ? '<g class="icon-sun" style="transform-origin:65px 31px"><g fill="none" stroke="#E8B34F" stroke-width="3" stroke-linecap="round"><path d="M65 9v-4m0 52v-4M43 31h-4m52 0h-4M49.5 15.5l-3-3m37 37-3-3m0-31 3-3m-37 37 3-3"/></g><circle cx="65" cy="31" r="15" fill="#F7CE75"/><circle cx="61" cy="27" r="9" fill="#FFDD92" opacity=".65"/></g>'
-    : '<g class="icon-sun" style="transform-origin:48px 48px"><g fill="none" stroke="#E8B34F" stroke-width="4" stroke-linecap="round"><path d="M48 13V5m0 86v-8M13 48H5m86 0h-8M23.25 23.25l-5.66-5.66m60.82 60.82-5.66-5.66m0-49.5 5.66-5.66M17.59 78.41l5.66-5.66"/></g><circle cx="48" cy="48" r="25" fill="#F7CE75"/><circle cx="42" cy="41" r="16" fill="#FFDD92" opacity=".7"/></g>';
+    ? `<circle class="icon-sun" cx="66" cy="32" r="17" fill="${GOLD}"/>`
+    : `<circle class="icon-sun" cx="48" cy="48" r="26" fill="${GOLD}"/>`;
 
   const moon = (small = false) => small
-    ? '<g class="icon-moon"><path d="M73 16a19 19 0 1 0 12 29 21 21 0 0 1-12-29Z" fill="#C2DAF3" stroke="#94B7D9" stroke-width="1.5" stroke-linejoin="round"/><path d="m84 14 1.5 4.5L90 20l-4.5 1.5L84 26l-1.5-4.5L78 20l4.5-1.5Z" fill="#E7F5FF"/></g>'
-    : '<g class="icon-moon"><path d="M58 14a34 34 0 1 0 25 47A38 38 0 0 1 58 14Z" fill="#C2DAF3" stroke="#94B7D9" stroke-width="2" stroke-linejoin="round"/><path d="m76 13 2.5 7.5L86 23l-7.5 2.5L76 33l-2.5-7.5L66 23l7.5-2.5Z" fill="#D4E9FA"/><path d="m87 40 1.5 4.5L93 46l-4.5 1.5L87 52l-1.5-4.5L81 46l4.5-1.5Z" fill="#E5F4FF"/></g>';
+    ? `<path class="icon-moon" d="M73 14a19 19 0 1 0 13 30 21 21 0 0 1-13-30Z" fill="${MOON}"/>`
+    : `<path class="icon-moon" d="M58 18a31 31 0 1 0 22 43A35 35 0 0 1 58 18Z" fill="${MOON}"/>`;
 
   // Clouds: light, grey (overcast) or dark (storm). `back` draws a second cloud behind for overcast skies.
   const CLOUD_TONES = {
-    light: ["#EEF7FF", "#CCDFF0", "#FFFFFF"],
-    grey: ["#C9D6E3", "#A9BCCF", "#E4ECF4"],
-    storm: ["#7F95AC", "#647C95", "#A9BDD0"],
-    severe: ["#5E7189", "#4A5C73", "#8EA2B8"],
+    light: "var(--icon-cloud,#B9C6D2)", grey: "var(--icon-cloud-grey,#9DADBB)", storm: "var(--icon-cloud-storm,#73879A)", severe: "var(--icon-cloud-severe,#586B7F)",
   };
   const cloud = (tone = "light", back = false) => {
-    const [fill, stroke, shine] = CLOUD_TONES[tone] || CLOUD_TONES.light;
-    const behind = back ? '<path transform="translate(-10 4)" d="M58 44a13 13 0 0 1 1.5-25.9A19 19 0 0 1 93 22a12 12 0 0 1-2 22Z" fill="#B7C7D8" stroke="#9AAFC4" stroke-width="1.4"/>' : "";
-    return `<g class="icon-cloud">${behind}<path d="M24 66a16 16 0 0 1-1.7-31.9A24 24 0 0 1 67 30a18 18 0 1 1 8 36Z" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><path d="M25 38a20.5 20.5 0 0 1 37-5" fill="none" stroke="${shine}" stroke-width="3" stroke-linecap="round" opacity=".8"/></g>`;
+    const behind = back ? '<path transform="translate(-8 2)" d="M58 44a13 13 0 0 1 1.5-25.9A19 19 0 0 1 93 22a12 12 0 0 1-2 22Z" fill="var(--icon-cloud,#B9C6D2)" opacity=".65"/>' : "";
+    return `<g class="icon-cloud">${behind}<path d="M24 66a16 16 0 0 1-1.7-31.9A24 24 0 0 1 67 30a18 18 0 1 1 8 36Z" fill="${CLOUD_TONES[tone] || CLOUD_TONES.light}"/></g>`;
   };
 
   // Precipitation sits under the cloud on a few fixed spots, so the count shows the intensity.
-  const SPOTS = { 1: [[48, 79]], 2: [[37, 77], [59, 77]], 3: [[30, 76], [48, 80], [66, 76]], 5: [[28, 75], [46, 75], [64, 75], [37, 87], [55, 87]] };
-  const drop = ([x, y], scale = 1) => `<path d="M${x} ${y - 7 * scale}c${3.2 * scale} ${4.6 * scale} ${4.8 * scale} ${7 * scale} ${4.8 * scale} ${9 * scale}a${4.8 * scale} ${4.8 * scale} 0 0 1-${9.6 * scale} 0c0-${2 * scale} ${1.6 * scale}-${4.4 * scale} ${4.8 * scale}-${9 * scale}Z"/>`;
+  const SPOTS = { 1: [[48, 79]], 2: [[37, 79], [59, 79]], 3: [[30, 79], [48, 79], [66, 79]], 5: [[24, 79], [37, 79], [50, 79], [63, 79], [76, 79]] };
+  const drop = ([x, y], scale = 1) => `<path d="M${x + 3 * scale} ${y - 7 * scale}l${-6 * scale} ${15 * scale}"/>`;
   const flake = ([x, y], r = 5.5) => `<path d="M${x} ${y - r}v${2 * r}M${x - r * 0.87} ${y - r / 2}l${r * 1.73} ${r}M${x - r * 0.87} ${y + r / 2}l${r * 1.73}-${r}"/>`;
-  const rain = (count) => `<g class="icon-rain" fill="#6FA3EA" stroke="#4F86D6" stroke-width="1">${SPOTS[count].map((spot) => drop(spot, count === 5 ? 0.85 : 1)).join("")}</g>`;
-  const drizzle = (count) => `<g class="icon-rain" fill="#8DB6E8">${SPOTS[count].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join("")}</g>`;
-  const snow = (count) => `<g class="icon-snow" fill="none" stroke="#7FB0DA" stroke-width="2.2" stroke-linecap="round">${SPOTS[count].map((spot) => flake(spot, count === 5 ? 4.6 : 5.5)).join("")}</g>`;
-  const snowGrains = '<g class="icon-snow" fill="#F4FAFF" stroke="#9CC1E0" stroke-width="1.2"><circle cx="32" cy="77" r="2.6"/><circle cx="48" cy="81" r="2.6"/><circle cx="64" cy="77" r="2.6"/><circle cx="40" cy="88" r="2.2"/><circle cx="56" cy="88" r="2.2"/></g>';
+  const strokes = (content, colour = WATER, width = 4.2) => `<g class="icon-rain" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round">${content}</g>`;
+  const rain = (count) => strokes(SPOTS[count].map((spot) => drop(spot)).join(""));
+  const drizzle = (count) => strokes(SPOTS[count].map((spot) => drop(spot, 0.5)).join(""));
+  const snow = (count) => `<g class="icon-snow" fill="none" stroke="${ICE}" stroke-width="2.8" stroke-linecap="round">${SPOTS[count].map((spot) => flake(spot, count === 5 ? 5 : 6)).join("")}</g>`;
+  const snowGrains = `<g class="icon-snow" fill="${ICE}"><circle cx="32" cy="77" r="3"/><circle cx="48" cy="81" r="3"/><circle cx="64" cy="77" r="3"/><circle cx="40" cy="89" r="2.6"/><circle cx="56" cy="89" r="2.6"/></g>`;
   // Sleet: rain and snow together.
-  const sleet = `<g class="icon-rain" fill="#6FA3EA" stroke="#4F86D6" stroke-width="1">${drop([30, 76])}${drop([66, 76])}</g><g class="icon-snow" fill="none" stroke="#7FB0DA" stroke-width="2.2" stroke-linecap="round">${flake([48, 81])}</g>`;
-  // Freezing rain or drizzle: drops over an icy ground line with icicles.
-  const ice = '<g class="icon-ice" fill="#DDF1FF" stroke="#7FB8E0" stroke-width="1.4" stroke-linejoin="round"><path d="M22 88h52"/><path d="M30 88l2 6 2-6M46 88l2 7 2-7M62 88l2 6 2-6"/></g>';
-  const hail = '<g class="icon-hail" fill="#F3FAFF" stroke="#8FB4D4" stroke-width="1.6"><circle cx="30" cy="77" r="4.4"/><circle cx="66" cy="77" r="4.4"/><circle cx="38" cy="89" r="3.6"/><circle cx="58" cy="89" r="3.6"/></g>';
-  const fog = (dense = false) => `<g class="icon-fog" fill="none" stroke="#9FBBD1" stroke-width="${dense ? 3.6 : 3}" stroke-linecap="round"><path d="M13 72h47m8 0h13M20 81h11m8 0h37${dense ? "M27 90h37" : ""}"/></g>`;
-  const mist = '<g class="icon-fog" fill="none" stroke="#A9C3D8" stroke-width="3" stroke-linecap="round" opacity=".9"><path d="M16 40h44m8 0h12M10 52h20m8 0h48M18 64h52M26 76h12m8 0h30"/></g>';
-  const frost = '<g fill="none" stroke="#7FB0DA" stroke-width="2" stroke-linecap="round">' + flake([80, 80], 6) + "</g>";
-  const bolt = (big = false) => big
-    ? '<path class="icon-bolt" d="m52 50-18 27h13l-5 19 23-31H51l8-15Z" fill="#FFC94D" stroke="#E8A93A" stroke-width="1.5" stroke-linejoin="round"/>'
-    : '<path class="icon-bolt" d="m51 55-15 23h12l-4 17 20-28H51l7-12Z" fill="#F4C66D" stroke="#E8B552" stroke-width="1.5" stroke-linejoin="round"/>';
+  const sleet = strokes(drop([30, 79]) + drop([66, 79])) + `<g class="icon-snow" fill="none" stroke="${ICE}" stroke-width="2.8" stroke-linecap="round">${flake([48, 80], 6)}</g>`;
+  // Freezing rain or drizzle: drops over an icy ground line.
+  const ice = `<g class="icon-ice" fill="none" stroke="${ICE}" stroke-width="4" stroke-linecap="round"><path d="M22 92h52"/></g>`;
+  const hail = `<g class="icon-hail" fill="${ICE}"><circle cx="28" cy="78" r="5"/><circle cx="68" cy="78" r="5"/><circle cx="38" cy="90" r="4.2"/><circle cx="58" cy="90" r="4.2"/></g>`;
+  const FOG = "var(--icon-cloud-grey,#9DADBB)";
+  const fog = (dense = false) => `<g class="icon-fog" fill="none" stroke="${FOG}" stroke-width="${dense ? 5 : 4}" stroke-linecap="round"><path d="M16 76h64M26 87h44"/></g>`;
+  const mist = `<g class="icon-fog" fill="none" stroke="${FOG}" stroke-width="4.5" stroke-linecap="round"><path d="M18 42h58M12 54h66M20 66h56M30 78h38"/></g>`;
+  const frost = `<g fill="none" stroke="${ICE}" stroke-width="2.6" stroke-linecap="round">` + flake([80, 80], 6) + "</g>";
+  const bolt = (big = false) => `<path class="icon-bolt" d="${big ? "m53 50-18 26h13l-5 19 23-30H52l8-15Z" : "m52 54-15 22h12l-4 17 20-27H52l7-12Z"}" fill="${GOLD}"/>`;
   // A small bolt beside the precipitation, for storms with hail.
-  const sideBolt = '<path class="icon-bolt" d="m50 64-9 13h7l-3 10 12-16h-7l4-7Z" fill="#FFC94D" stroke="#E8A93A" stroke-width="1.3" stroke-linejoin="round"/>';
+  const sideBolt = '<path class="icon-bolt" d="m50 64-9 13h7l-3 10 12-16h-7l4-7Z" fill="#F5B63A"/>';
   const peek = (daylight) => (daylight ? sun(true) : moon(true));
 
   // `hail` marks a storm hour or day where hail may reach the ground (see weather-logic.js).
@@ -169,7 +168,7 @@
       }
     }
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true" focusable="false" class="weather-icon weather-icon--${kind}">${artwork}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 92 92" width="96" height="96" aria-hidden="true" focusable="false" class="weather-icon weather-icon--${kind}">${artwork}</svg>`;
   }
 
   window.AtmosIcons = Object.freeze({ ui, weather });

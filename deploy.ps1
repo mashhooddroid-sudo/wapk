@@ -17,7 +17,7 @@ $domainAccount = '6c8e757f437498dc32b4a9d311b92af7'
 $files = @(
   'index.html', 'about.html', 'privacy.html', 'terms.html', '404.html',
   'styles.css', 'radar.css', 'pages.css',
-  'app.js', 'effects.js', 'icons.js', 'forecast.js', 'globe.js', 'radar.js', 'views.js', 'weather-logic.js',
+  'app.js', 'home.js', 'sky.js', 'terrain.js', 'terrain.json', 'terrain.webp', 'icons.js', 'forecast.js', 'globe.js', 'radar.js', 'views.js', 'weather-logic.js',
   'health.js', 'outlook.js', 'pointforecast.js', 'imdradar.js', 'borders.json',
   'wapk-logo.png', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png',
   'site.webmanifest', 'robots.txt', 'sitemap.xml', '_headers'

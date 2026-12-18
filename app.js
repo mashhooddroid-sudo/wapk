@@ -50,14 +50,24 @@
   }
   const preferences = readPreferences();
   const defaultCity = { name: 'Islamabad', latitude: 33.6938, longitude: 73.0652, admin1: 'Islamabad Capital Territory', country: 'Pakistan' };
+  // Places to jump to until the visitor saves their own.
+  const POPULAR = [defaultCity, ['Lahore', 31.558, 74.3507, 'Punjab'], ['Karachi', 24.8608, 67.0104, 'Sindh'], ['Peshawar', 34.008, 71.5785, 'Khyber Pakhtunkhwa'],
+    ['Quetta', 30.1841, 67.0014, 'Balochistan'], ['Multan', 30.1968, 71.4782, 'Punjab'], ['Gilgit', 35.9187, 74.3125, 'Gilgit-Baltistan']]
+    .map((city) => Array.isArray(city) ? { name: city[0], latitude: city[1], longitude: city[2], admin1: city[3], country: 'Pakistan' } : city);
+  // New visitors get their device's light or dark setting; the map inside the Android app starts dark, as before.
+  function startTheme() {
+    if (new URLSearchParams(window.location.search).get('embed') === '1') return 'dark';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
   const state = {
     place: normalizeCity(preferences.place) || defaultCity,
     saved: Array.isArray(preferences.saved) ? preferences.saved.map(normalizeCity).filter(Boolean).slice(0, 20) : [],
-    unit: preferences.unit === 'F' ? 'F' : 'C', theme: preferences.theme === 'light' ? 'light' : 'dark',
-    weather: null, air: null, fetchedAt: null, selectedDay: 0, metric: 'temperature',
+    unit: preferences.unit === 'F' ? 'F' : 'C', theme: ['light', 'dark'].includes(preferences.theme) ? preferences.theme : startTheme(),
+    weather: null, air: null, fetchedAt: null, selectedDay: 0, openDay: 0, hour: 0, playing: 0,
     searchResults: [], activeResult: -1, searchId: 0, searchController: null, searchTimer: null,
     forecastId: 0, forecastController: null, airController: null, loading: false, locating: false,
-    metar: null, metarStatus: 'loading', metarController: null, pakistanMetar: null
+    metar: null, metarStatus: 'loading', metarController: null, pakistanMetar: null,
+    stations: null, stationsAt: 0, stationsRequest: null
   };
   function savePreferences() {
     try { localStorage.setItem(STORAGE, JSON.stringify({ place: state.place, saved: state.saved, unit: state.unit, theme: state.theme })); } catch { /* Weather remains usable when browser storage is disabled. */ }
@@ -167,22 +177,20 @@
     loadWeather(selected);
   }
 
+  const listedPlaces = () => state.saved.length ? state.saved : POPULAR;
   function renderSaved() {
-    byId('savedCities').replaceChildren(...state.saved.map((city) => {
+    byId('savedCities').replaceChildren(...listedPlaces().map((city) => {
       const selected = cityKey(city) === cityKey(state.place);
-      const button = element('button', `saved-city${selected ? ' is-active' : ''}`);
+      const button = element('button', 'saved-city', city.name);
       button.type = 'button'; button.dataset.savedKey = cityKey(city); button.setAttribute('aria-pressed', String(selected));
-      const marker = element('span', 'saved-city-icon'); marker.innerHTML = uiIcon('pin'); marker.setAttribute('aria-hidden', 'true');
-      const copy = element('span', 'saved-city-copy');
-      copy.append(element('span', 'saved-city-name', city.name), element('span', 'saved-city-region', city.country || city.admin1 || 'Saved location'));
-      button.append(marker, copy); return button;
+      return button;
     }));
-    byId('emptySaved').hidden = Boolean(state.saved.length);
+    byId('savedCities').setAttribute('aria-label', state.saved.length ? 'Saved places' : 'Popular places');
     const isSaved = state.saved.some((city) => cityKey(city) === cityKey(state.place));
     byId('saveButton').setAttribute('aria-pressed', String(isSaved));
-    byId('saveButton').classList.toggle('is-active', isSaved);
+    byId('saveButton').setAttribute('aria-label', isSaved ? `Remove ${state.place.name} from saved places` : `Save ${state.place.name}`);
     byId('saveButton').title = isSaved ? `Remove ${state.place.name} from saved places` : `Save ${state.place.name}`;
-    text('saveLabel', isSaved ? 'Saved' : 'Save city');
+    text('saveLabel', isSaved ? 'Saved' : 'Save');
   }
   function applySettings() {
     document.documentElement.dataset.theme = state.theme;
@@ -190,7 +198,7 @@
     byId('themeButton').title = `Switch to ${state.theme === 'dark' ? 'light' : 'dark'} theme`;
     const themeIcon = byId('themeIcon');
     if (themeIcon) themeIcon.innerHTML = uiIcon(state.theme === 'dark' ? 'sun' : 'moon');
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#050d20' : '#e6f1ff');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', state.theme === 'dark' ? '#0b131b' : '#ffffff');
     document.dispatchEvent(new CustomEvent('atmos:theme', { detail: state.theme }));
     byId('unitControls').querySelectorAll('[data-unit]').forEach((button) => {
       const active = button.dataset.unit === state.unit;
@@ -207,21 +215,21 @@
   }
   function setBanner(message) { text('statusText', message); byId('statusBanner').hidden = !message; }
   function clearForecast() {
-    state.weather = null; state.air = null; state.selectedDay = 0;
+    state.weather = null; state.air = null; state.selectedDay = 0; stopPlaying(); state.hour = 0;
     ['temperature', 'feelsLike', 'windValue', 'humidityValue', 'uvValue', 'visibilityValue', 'sunriseValue', 'sunsetValue', 'airValue', 'pressureValue', 'rainValue'].forEach((id) => text(id, DASH));
     ['windDescription', 'humidityDescription', 'uvDescription', 'visibilityDescription', 'daylightValue'].forEach((id) => text(id, 'Waiting for forecast'));
-    text('highLow', `High ${DASH} / Low ${DASH}`);
+    text('highLow', `High ${DASH}, low ${DASH}`);
+    text('weekHeading', 'The week ahead'); text('nowHeading', `Right now in ${state.place.name}`);
     text('airDescription', 'Waiting for air quality');
     ['humidityMeter', 'uvMeter', 'airMeter'].forEach((id) => { byId(id).style.width = '0%'; });
     byId('compassNeedle').style.transform = 'rotate(0deg)';
     byId('sunProgress').style.opacity = '0';
-    byId('heroArt').replaceChildren();
     byId('hourly').replaceChildren(element('p', 'empty-forecast', 'Loading hourly forecast\u2026'));
     byId('week').replaceChildren(element('p', 'empty-forecast', 'Loading the week ahead\u2026'));
     byId('dayDetails').replaceChildren(element('p', 'empty-forecast', 'Day details will appear here.'));
     byId('chart').replaceChildren();
     byId('chart').setAttribute('aria-label', 'Hourly forecast loading');
-    text('chartCaption', 'Your day, hour by hour');
+    byId('hourMarker').hidden = true; byId('hourNow').hidden = true;
     state.metar = null; state.metarStatus = 'loading'; renderMetar();
     text('currentSource', ''); byId('currentSource').classList.remove('is-live');
   }
@@ -235,10 +243,11 @@
     document.dispatchEvent(new CustomEvent('atmos:place', { detail: { ...selected } }));
     clearForecast(); setLoading(true); setBanner(''); renderSaved();
     text('placeName', selected.name); text('placeRegion', region(selected) || 'Your coordinates');
-    text('dateLine', 'Finding your forecast\u2026'); text('timezoneLabel', 'Local time');
+    text('dateLine', 'Finding your forecast\u2026'); text('timezoneLabel', '');
     text('condition', 'Loading your forecast\u2026'); text('heroInsight', `Getting the latest outlook for ${selected.name}.`);
-    text('lastUpdated', 'Connecting to forecast data');
+    text('lastUpdated', 'Updating\u2026');
     loadMetar(selected, requestId);
+    loadStations(requestId);
     try {
       const payload = await fetchForecast(selected.latitude, selected.longitude, controller);
       if (requestId !== state.forecastId) return;
@@ -250,7 +259,7 @@
       if (requestId !== state.forecastId) return;
       text('condition', 'Forecast unavailable'); text('dateLine', 'Waiting for a connection');
       text('heroInsight', `We could not load the forecast for ${selected.name}. You can retry or search for another city.`);
-      text('lastUpdated', 'Forecast not connected'); text('airDescription', 'Unavailable');
+      text('lastUpdated', 'Not updated'); text('airDescription', 'Unavailable');
       ['windDescription', 'humidityDescription', 'uvDescription', 'visibilityDescription', 'daylightValue'].forEach((id) => text(id, 'Unavailable'));
       byId('hourly').replaceChildren(element('p', 'empty-forecast', 'Hourly forecast unavailable.'));
       byId('week').replaceChildren(element('p', 'empty-forecast', 'Seven-day forecast unavailable.'));
@@ -269,7 +278,7 @@
     const parameters = new URLSearchParams({
       ...place, models: 'ecmwf_ifs',
       current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure',
-      hourly: 'temperature_2m,precipitation,weather_code,cloud_cover,cape,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day',
+      hourly: 'temperature_2m,apparent_temperature,precipitation,weather_code,cloud_cover,cape,dew_point_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day',
       daily: 'temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,precipitation_sum,wind_speed_10m_max'
     });
     const auxParameters = new URLSearchParams({
@@ -339,57 +348,131 @@
     if (conditions.weatherCode >= 95) return 'Thunderstorms around. Keep an eye on local weather advisories.';
     if (dayInfo(0)?.hail) return `${summary} now, but ${dayInfo(0).graupel ? 'showers with possible graupel (soft hail)' : 'thunderstorms with possible hail'} are expected later today.`;
     if (finite(chance) && chance >= 50) return `Rain may be part of your plans: up to ${Math.round(chance)}% chance in the next 6 hours.`;
-    if (finite(high) && finite(low)) return `${summary} ${conditions.isDay ? 'today' : 'tonight'}, with a high of ${temperature(high)} and a low of ${temperature(low)}. ${chance === 0 ? 'No rain forecast in the next 6 hours.' : 'Your next 24 hours are just below.'}`;
+    if (finite(high) && finite(low)) return finite(chance) && chance >= 15 ? `A ${Math.round(chance)}% chance of rain in the next 6 hours.` : 'No rain in the next 6 hours.';
     return `${summary}. Explore the hourly outlook for the day ahead.`;
   }
   function renderWeather() {
     if (!state.weather) return;
-    const { current, timezone_abbreviation: abbreviation } = state.weather;
+    const { timezone_abbreviation: abbreviation } = state.weather;
     const conditions = currentConditions();
     const live = conditions.source;
+    text('currentSource', !live ? '' : live.station
+      ? `Measured by a weather station at ${live.station.name}, ${distanceLabel(live.distance)}, ${metarAge(live.observed)}`
+      : `Measured at ${live.metar.airport_name || live.metar.icao} airport, ${Math.round(live.distance)} km away, ${metarAge(live.observed)} (METAR)`);
+    byId('currentSource').classList.toggle('is-live', Boolean(live));
+    let updatedTime;
+    try { updatedTime = new Intl.DateTimeFormat('en', { timeZone: state.weather.timezone || 'UTC', hour: 'numeric', minute: '2-digit' }).format(state.fetchedAt); }
+    catch { updatedTime = timeLabel(state.weather.current.time); }
+    text('lastUpdated', `Updated ${updatedTime}${abbreviation ? ` ${abbreviation}` : ''}`);
+    text('nowHeading', `Right now in ${state.place.name}`);
+    text('rainValue', number(hourlyValue('precipitation_probability'), '%'));
+    text('pressureValue', number(conditions.pressure, ' hPa'));
+    document.body.dataset.weather = weatherGroup(conditions.weatherCode);
+    document.body.dataset.daylight = conditions.isDay ? 'day' : 'night';
+    renderHourly(); renderChart(); renderHour(); renderWeek(); renderHighlights(conditions);
+    if (byId('dayPanel').open) renderDayPanel();
+  }
+
+  // ── The next 24 hours: choosing an hour changes the reading and the sky behind it ─────────────────
+  const stripStart = () => currentHourIndex();
+  const stripHours = () => Math.min(24, state.weather.hourly.time.length - stripStart());
+  // Conditions `offset` hours from now; 0 is the live reading.
+  function conditionsAt(offset) {
+    if (!offset) return currentConditions();
+    const index = stripStart() + offset;
+    const code = hourCode(index), hail = Boolean(state.weather.wapk?.hours[index]?.hail), isDay = Boolean(hourlyValue('is_day', index));
+    return {
+      temperature: hourlyValue('temperature_2m', index), apparent: hourlyValue('apparent_temperature', index), weatherCode: code, hail, isDay,
+      windSpeed: hourlyValue('wind_speed_10m', index), condition: code === 0 && !isDay ? 'Clear night' : `${condition(code)}${hail ? ' with possible hail' : ''}`
+    };
+  }
+  function renderHour() {
+    if (!state.weather) return;
+    const offset = Math.min(Math.round(state.hour), stripHours() - 1);
+    const index = stripStart() + offset;
+    const time = offset ? state.weather.hourly.time[index] : state.weather.current.time;
+    const conditions = conditionsAt(offset);
+    const day = Math.max(0, state.weather.daily.time.indexOf(time.slice(0, 10)));
     text('temperature', temperature(conditions.temperature));
     text('condition', conditions.condition);
     text('feelsLike', temperature(conditions.apparent));
-    text('currentSource', live
-      ? `Live airport observation · ${live.metar.airport_name || live.metar.icao} (${live.metar.icao}), ${Math.round(live.distance)} km away · ${metarAge(live.observed)}`
-      : 'Forecast model estimate');
-    byId('currentSource').classList.toggle('is-live', Boolean(live));
-    text('highLow', `H: ${temperature(dailyValue('temperature_2m_max'))}  L: ${temperature(dailyValue('temperature_2m_min'))}`);
-    text('dateLine', dateFormat(current.time, { weekday: 'long', month: 'short', day: 'numeric' }));
-    text('timezoneLabel', `${timeLabel(current.time)}${abbreviation ? ` ${abbreviation}` : ''}`);
-    text('heroInsight', makeInsight(conditions));
-    let updatedTime;
-    try { updatedTime = new Intl.DateTimeFormat('en', { timeZone: state.weather.timezone || 'UTC', hour: 'numeric', minute: '2-digit' }).format(state.fetchedAt); }
-    catch { updatedTime = timeLabel(current.time); }
-    text('lastUpdated', `Updated ${updatedTime}${abbreviation ? ` ${abbreviation}` : ''}`);
-    text('rainValue', number(hourlyValue('precipitation_probability'), '%'));
-    text('pressureValue', number(conditions.pressure, ' hPa'));
-    if (finite(conditions.weatherCode)) byId('heroArt').innerHTML = icon(conditions.weatherCode, conditions.isDay, conditions.hail);
-    document.body.dataset.weather = weatherGroup(conditions.weatherCode);
-    document.body.dataset.daylight = conditions.isDay ? 'day' : 'night';
-    byId('heroArt').dataset.weather = weatherGroup(conditions.weatherCode);
-    renderHourly(); renderChart(); renderWeek(); renderHighlights(conditions);
+    text('highLow', `High ${temperature(dailyValue('temperature_2m_max', day))}, low ${temperature(dailyValue('temperature_2m_min', day))}`);
+    text('dateLine', offset ? `${day ? 'Tomorrow' : 'Today'} at ${hourLabel(time)}` : dateFormat(time, { weekday: 'long', month: 'long', day: 'numeric' }));
+    text('timezoneLabel', offset ? '' : timeLabel(time));
+    text('heroInsight', offset ? `${number(hourlyValue('precipitation_probability', index), '%')} chance of rain. Wind ${number(conditions.windSpeed, ' km/h')}.` : makeInsight(conditions));
+    byId('hourly').querySelectorAll('[data-hour]').forEach((item) => item.setAttribute('aria-pressed', String(Number(item.dataset.hour) === offset)));
+    const range = byId('hourRange');
+    range.max = String(stripHours() - 1); range.value = String(offset);
+    range.setAttribute('aria-valuetext', `${offset ? timeLabel(time) : 'Now'}: ${conditions.condition}, ${temperature(conditions.temperature)}`);
+    byId('hourNow').hidden = offset === 0;
+    placeMarker(); announceSky(conditions, index, offset);
+  }
+  // Tells sky.js what to draw.
+  function announceSky(conditions, index, offset) {
+    const times = state.weather.hourly.time;
+    const clock = (value) => { const date = localDate(value); return date ? date.getUTCHours() + date.getUTCMinutes() / 60 : null; };
+    const day = Math.max(0, state.weather.daily.time.indexOf(times[index].slice(0, 10)));
+    const now = clock(state.weather.current.time);
+    const sunrise = clock(dailyValue('sunrise', day)), sunset = clock(dailyValue('sunset', day));
+    const metar = offset ? null : liveMetar()?.metar;
+    document.dispatchEvent(new CustomEvent('atmos:sky', { detail: {
+      hour: Math.max(now, clock(times[stripStart()]) + state.hour), code: conditions.weatherCode,
+      sunrise: finite(sunrise) && sunrise > 0 ? sunrise : 6, sunset: finite(sunset) && sunset > 12 ? sunset : 18,
+      cloud: conditions.weatherCode === 3 ? 100 : hourlyValue('cloud_cover', index) ?? 30, wind: conditions.windSpeed ?? 8,
+      elevation: finite(state.weather.elevation) ? state.weather.elevation : 300,
+      haze: (metar ? metarCodes(metar).some((code) => /HZ|FU|DU|SA/.test(code)) : false) || hourlyValue('pm2_5', index) >= 140,
+      date: new Date(state.fetchedAt.getTime() + state.hour * 3600000)
+    } }));
+  }
+  function setHour(value, follow = true) {
+    if (!state.weather) return;
+    const before = Math.round(state.hour);
+    state.hour = clamp(value, 0, stripHours() - 1);
+    if (Math.round(state.hour) !== before || !state.playing) renderHour();
+    else { placeMarker(); announceSky(conditionsAt(before), stripStart() + before, before); }
+    // On phones the strip is wider than the screen, so keep the chosen hour in view.
+    const strip = byId('hourScroll');
+    if (follow && strip.scrollWidth > strip.clientWidth + 2) strip.scrollTo({ left: (state.hour + .5) / stripHours() * strip.scrollWidth - strip.clientWidth / 2, behavior: state.playing ? 'auto' : 'smooth' });
+  }
+  function showPlaying() {
+    byId('hourPlay').innerHTML = uiIcon(state.playing ? 'pause' : 'play');
+    byId('hourPlay').setAttribute('aria-label', state.playing ? 'Pause' : 'Play the next 24 hours');
+  }
+  function stopPlaying() {
+    if (!state.playing) return;
+    clearInterval(state.playing); state.playing = 0; state.hour = Math.round(state.hour); showPlaying();
+  }
+  function togglePlaying() {
+    if (state.playing) { stopPlaying(); renderHour(); return; }
+    if (!state.weather) return;
+    if (state.hour >= stripHours() - 1) state.hour = 0;
+    state.playing = setInterval(() => {
+      if (document.hidden || !state.weather) return;
+      if (state.hour >= stripHours() - 1) { stopPlaying(); setHour(0); return; }
+      setHour(state.hour + .06);
+    }, 50);
+    showPlaying();
   }
   function renderHourly() {
-    const start = currentHourIndex();
+    const start = stripStart();
     const hours = state.weather.hourly;
     const fragment = document.createDocumentFragment();
     hours.time.slice(start, start + 24).forEach((time, offset) => {
       const index = start + offset;
-      const row = element('div', `hour-item${offset === 0 ? ' is-current' : ''}`);
+      const item = element('button', 'hour-item');
+      item.type = 'button'; item.dataset.hour = offset; item.tabIndex = -1;
       const art = element('span', 'hour-icon');
       const code = hourCode(index);
       const info = state.weather.wapk?.hours[index];
       if (finite(code)) art.innerHTML = icon(code, Boolean(hours.is_day?.[index]), Boolean(info?.hail));
       art.setAttribute('aria-hidden', 'true');
       if (info?.hail) art.append(element('span', 'hail-dot', 'Hail'));
-      row.append(element('span', 'hour-label', offset === 0 ? 'Now' : hourLabel(time)), art,
-        element('strong', 'hour-temp', temperature(hours.temperature_2m?.[index])),
-        element('span', 'hour-rain', number(hours.precipitation_probability?.[index], '%')));
-      row.title = `${timeLabel(time)}: ${condition(code)}${info?.hail ? ', hail possible' : ''}, ${temperature(hours.temperature_2m?.[index])}, ${number(hours.precipitation_probability?.[index], '%')} chance of rain`;
-      row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', row.title);
-      fragment.append(row);
+      const chance = hours.precipitation_probability?.[index];
+      item.append(element('strong', 'hour-temp', temperature(offset ? hours.temperature_2m?.[index] : currentConditions().temperature)), art,
+        element('span', 'hour-rain', finite(chance) && chance >= 10 ? `${Math.round(chance)}%` : ''), element('span', 'hour-label', offset === 0 ? 'Now' : hourLabel(time)));
+      item.title = `${timeLabel(time)}: ${condition(code)}${info?.hail ? ', hail possible' : ''}, ${temperature(hours.temperature_2m?.[index])}, ${number(chance, '%')} chance of rain`;
+      item.setAttribute('aria-label', item.title);
+      fragment.append(item);
     });
     byId('hourly').replaceChildren(fragment);
   }
@@ -399,58 +482,58 @@
     if (content !== undefined) node.textContent = content;
     return node;
   }
+  // A line through points one unit apart, with soft corners.
+  function smoothLine(points) {
+    return points.map(([x, y], index) => {
+      if (!index) return `M${x} ${y.toFixed(1)}`;
+      const [px, py] = points[index - 1], before = points[index - 2] || points[index - 1], after = points[index + 1] || points[index];
+      return `C${(px + .33).toFixed(2)} ${(py + (y - before[1]) / 6).toFixed(1)} ${(x - .33).toFixed(2)} ${(y - (after[1] - py) / 6).toFixed(1)} ${x} ${y.toFixed(1)}`;
+    }).join('');
+  }
+  // Heights of the temperature line (0 top, 100 bottom), one per hour; the marker slides along it.
+  let curve = [];
   function renderChart() {
-    const chart = byId('chart'); chart.replaceChildren();
-    byId('chartTabs').querySelectorAll('[data-metric]').forEach((button) => {
-      const active = button.dataset.metric === state.metric;
-      button.classList.toggle('is-active', active); button.setAttribute('aria-pressed', String(active));
-    });
+    const chart = byId('chart'); chart.replaceChildren(); curve = [];
     if (!state.weather) return;
-    const start = currentHourIndex();
-    const rain = state.metric === 'rain';
-    const values = (state.weather.hourly[rain ? 'precipitation_probability' : 'temperature_2m'] || []).slice(start, start + 24);
-    const valid = values.filter(finite);
-    if (!valid.length) { text('chartCaption', 'Chart data unavailable'); chart.setAttribute('aria-label', 'Hourly forecast unavailable'); return; }
-    const minimum = rain ? 0 : Math.floor(Math.min(...valid)) - 2;
-    const maximum = rain ? 100 : Math.ceil(Math.max(...valid)) + 2;
-    const x = (index) => 35 + index / Math.max(1, values.length - 1) * 700;
-    const y = (value) => 98 - (value - minimum) / (maximum - minimum) * 76;
-    const accessibleLabel = rain ? `Rain probability over the next ${values.length} hours, up to ${Math.round(Math.max(...valid))} percent` : `Temperature over the next ${values.length} hours, ${temperature(Math.min(...valid))} to ${temperature(Math.max(...valid))}`;
-    chart.setAttribute('aria-label', accessibleLabel);
-    chart.append(svgElement('title', {}, accessibleLabel));
-    [0, 0.5, 1].forEach((fraction) => {
-      const position = 22 + fraction * 76;
-      chart.append(svgElement('line', { x1: 35, x2: 735, y1: position, y2: position, class: 'chart-grid' }));
+    const start = stripStart(), count = stripHours();
+    const values = (state.weather.hourly.temperature_2m || []).slice(start, start + count);
+    if (!values.length || !values.every(finite)) { chart.setAttribute('aria-label', 'Hourly forecast unavailable'); return; }
+    values[0] = currentConditions().temperature ?? values[0];
+    const low = Math.min(...values), high = Math.max(...values), spread = Math.max(4, high - low);
+    curve = values.map((value) => 82 - (value - low) / spread * 66);
+    chart.setAttribute('viewBox', `0 0 ${count} 100`);
+    chart.setAttribute('aria-label', `Temperature over the next ${count} hours, from ${temperature(low)} to ${temperature(high)}`);
+    // The line runs through the middle of each hour's column, with soft corners.
+    const points = curve.map((y, index) => [index + .5, y]);
+    const line = smoothLine(points);
+    (state.weather.hourly.precipitation_probability || []).slice(start, start + count).forEach((chance, index) => {
+      if (finite(chance) && chance >= 10) chart.append(svgElement('rect', { x: index + .3, width: .4, y: 100 - chance * .8, height: chance * .8, class: 'chart-bar' }));
     });
-    if (rain) {
-      values.forEach((value, index) => {
-        if (!finite(value)) return;
-        const bar = svgElement('rect', { x: x(index) - 8, y: y(value), width: 16, height: Math.max(0, 98 - y(value)), rx: 4, class: 'chart-bar' });
-        bar.append(svgElement('title', {}, `${hourLabel(state.weather.hourly.time[start + index])}: ${Math.round(value)}%`));
-        chart.append(bar);
-      });
-    } else {
-      const points = values.map((value, index) => finite(value) ? { x: x(index), y: y(value), index, value } : null).filter(Boolean);
-      const path = points.map((point, index) => `${index ? 'L' : 'M'}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
-      const defs = svgElement('defs', {});
-      const gradient = svgElement('linearGradient', { id: 'forecastFill', x1: 0, x2: 0, y1: 0, y2: 1 });
-      gradient.append(svgElement('stop', { offset: '0%', 'stop-color': '#47b7ff', 'stop-opacity': '.24' }), svgElement('stop', { offset: '100%', 'stop-color': '#47b7ff', 'stop-opacity': '0' }));
-      defs.append(gradient); chart.append(defs);
-      chart.append(svgElement('path', { d: `${path} L${points[points.length - 1].x},100 L${points[0].x},100 Z`, class: 'chart-area', fill: 'url(#forecastFill)' }));
-      chart.append(svgElement('path', { d: path, class: 'chart-line', fill: 'none' }));
-      points.filter((point) => point.index % 4 === 0 || point.index === values.length - 1).forEach((point) => {
-        const circle = svgElement('circle', { cx: point.x, cy: point.y, r: 3.5, class: 'chart-point' });
-        circle.append(svgElement('title', {}, `${hourLabel(state.weather.hourly.time[start + point.index])}: ${temperature(point.value)}`)); chart.append(circle);
-        chart.append(svgElement('text', { x: point.x, y: point.y - 11, 'text-anchor': 'middle', class: 'chart-label' }, temperature(point.value)));
-      });
-    }
-    [0, 6, 12, 18, 23].filter((index) => index < values.length).forEach((index) => {
-      chart.append(svgElement('text', { x: x(index), y: 123, 'text-anchor': 'middle', class: 'chart-label' }, index === 0 ? 'Now' : hourLabel(state.weather.hourly.time[start + index])));
-    });
-    text('chartCaption', rain ? `Up to ${Math.round(Math.max(...valid))}% chance of rain in the next 24 hours` : `${temperature(Math.min(...valid))} to ${temperature(Math.max(...valid))} over the next 24 hours`);
+    chart.append(svgElement('path', { d: `${line}V100H.5Z`, class: 'chart-area' }), svgElement('path', { d: line, class: 'chart-line', 'vector-effect': 'non-scaling-stroke' }));
+  }
+  function placeMarker() {
+    const marker = byId('hourMarker');
+    marker.hidden = !curve.length;
+    if (!curve.length) return;
+    const at = Math.min(Math.floor(state.hour), curve.length - 1), next = Math.min(at + 1, curve.length - 1);
+    marker.style.left = `${(state.hour + .5) / curve.length * 100}%`;
+    marker.style.top = `${curve[at] + (curve[next] - curve[at]) * (state.hour - at)}%`;
+  }
+  // "Dry until Saturday, then rain likely"
+  function weekStory() {
+    const chances = state.weather.daily.precipitation_probability_max || [];
+    const wet = chances.slice(0, 7).findIndex((chance, index) => finite(chance) && (chance >= 65 || (chance >= 45 && dayCode(index) >= 51)));
+    if (!chances.some(finite)) return 'The week ahead';
+    if (wet < 0) return 'Mostly dry for the next seven days';
+    const code = dayCode(wet);
+    const kind = code >= 95 ? 'thunderstorms' : weatherGroup(code) === 'snow' ? 'snow' : 'rain';
+    if (wet === 0) return `${kind[0].toUpperCase()}${kind.slice(1)} likely today`;
+    if (wet === 1) return `Dry today, ${kind} likely tomorrow`;
+    return `Dry until ${dateFormat(state.weather.daily.time[wet], { weekday: 'long' })}, then ${kind} likely`;
   }
   function renderWeek() {
     const daily = state.weather.daily;
+    text('weekHeading', weekStory());
     const allTemperatures = [...(daily.temperature_2m_min || []), ...(daily.temperature_2m_max || [])].filter(finite);
     const minimum = allTemperatures.length ? Math.min(...allTemperatures) : 0;
     const spread = allTemperatures.length ? Math.max(1, Math.max(...allTemperatures) - minimum) : 1;
@@ -470,10 +553,14 @@
       if (finite(low) && finite(high)) { fill.style.left = `${clamp((low - minimum) / spread * 100, 0, 96)}%`; fill.style.width = `${Math.max(4, (high - low) / spread * 100)}%`; }
       else fill.style.width = '0%';
       range.append(fill);
-      row.append(element('span', 'day-name', dayLabel(time, index)), art,
+      const name = element('span', 'day-name');
+      name.append(element('span', 'is-long', index === 0 ? 'Today' : dateFormat(time, { weekday: 'long' })), element('span', 'is-short', dayLabel(time, index)));
+      row.append(name, art,
         element('span', 'day-rain', number(daily.precipitation_probability_max?.[index], '%')),
         element('span', 'day-low', temperature(low)), range, element('strong', 'day-high', temperature(high)));
-      row.setAttribute('aria-label', `${dateFormat(time, { weekday: 'long' })}: ${condition(code)}${dayInfo(index)?.hail ? ', hail possible' : ''}, low ${temperature(low)}, high ${temperature(high)}. View details.`);
+      const open = element('span', 'day-open'); open.innerHTML = uiIcon('chevron-right'); open.setAttribute('aria-hidden', 'true');
+      row.append(open); row.setAttribute('aria-haspopup', 'dialog');
+      row.setAttribute('aria-label', `${dateFormat(time, { weekday: 'long' })}: ${condition(code)}${dayInfo(index)?.hail ? ', hail possible' : ''}, low ${temperature(low)}, high ${temperature(high)}. Open full details.`);
       fragment.append(row);
     });
     byId('week').replaceChildren(fragment);
@@ -483,7 +570,7 @@
     if (!state.weather) return;
     const index = state.selectedDay;
     const info = dayInfo(index);
-    const title = element('p', 'day-detail-title', `${dayLabel(state.weather.daily.time[index], index)} \u00b7 ${condition(dayCode(index))}`);
+    const title = element('p', 'day-detail-title', `${index === 0 ? 'Today' : dateFormat(state.weather.daily.time[index], { weekday: 'long' })}: ${condition(dayCode(index)).toLowerCase()}`);
     title.append(...stormBadges(info));
     const grid = element('div', 'day-detail-grid');
     const entries = [
@@ -494,17 +581,147 @@
     ];
     if (info?.dayCode !== null && info?.dayCode !== undefined) entries.push(['Day', condition(info.dayCode)]);
     if (info?.nightCode !== null && info?.nightCode !== undefined) entries.push(['Night', condition(info.nightCode)]);
-    if (info?.intensity) entries.push(['Storm energy', `${INTENSITY[info.intensity]} \u00b7 CAPE ${number(Math.round(info.maxCape))}`]);
+    if (info?.intensity) entries.push(['Storm strength', INTENSITY[info.intensity]]);
     if (info?.hail) entries.push(['Hail', info.graupel ? 'Graupel (soft hail) possible in showers' : 'Possible in storms']);
     entries.forEach(([label, value]) => { const stat = element('div', 'day-detail-stat'); stat.append(element('span', '', label), element('strong', '', value)); grid.append(stat); });
     byId('dayDetails').replaceChildren(title, grid);
+  }
+  // ── One day in full, in a panel over the page ──────────────────────────────────────────────────────
+  const average = (list) => list.length ? list.reduce((sum, value) => sum + value, 0) / list.length : null;
+  const largest = (list) => list.length ? Math.max(...list) : null;
+  const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  function openDayPanel(index) {
+    if (!state.weather) return;
+    state.openDay = index;
+    renderDayPanel();
+    const panel = byId('dayPanel');
+    if (!panel.open) panel.showModal();
+    byId('dayPanelBody').scrollTop = 0;
+    // Today opens at the current hour.
+    const scroll = byId('dayPanelBody').querySelector('.panel-scroll'), current = scroll.querySelector('th.is-now');
+    if (current) scroll.scrollLeft = current.offsetLeft - scroll.clientWidth / 2;
+  }
+  // Relative humidity from temperature and dew point.
+  function humidityAt(index) {
+    const temp = hourlyValue('temperature_2m', index), dew = hourlyValue('dew_point_2m', index);
+    const pressure = (value) => Math.exp(17.625 * value / (243.04 + value));
+    return finite(temp) && finite(dew) ? clamp(100 * pressure(dew) / pressure(temp), 0, 100) : null;
+  }
+  function renderDayPanel() {
+    const day = state.openDay, daily = state.weather.daily, date = daily.time[day], info = dayInfo(day);
+    if (!date) return;
+    const times = state.weather.hourly.time;
+    // All of the day's hours; on today the ones already past are dimmed.
+    const hours = times.map((time, index) => index).filter((index) => times[index].startsWith(date)), now = currentHourIndex();
+    const series = (field, list = hours) => list.map((index) => hourlyValue(field, index)).filter(finite);
+    const peak = (field, most = true, list = hours) => list.filter((index) => finite(hourlyValue(field, index))).sort((a, b) => (most ? -1 : 1) * (hourlyValue(field, a) - hourlyValue(field, b)))[0];
+
+    byId('dayPanelDays').replaceChildren(...daily.time.slice(0, 7).map((time, index) => {
+      const tab = element('button', '', dayLabel(time, index));
+      tab.type = 'button'; tab.dataset.panelDay = index; tab.setAttribute('aria-pressed', String(index === day));
+      tab.setAttribute('aria-label', dateFormat(time, { weekday: 'long', month: 'long', day: 'numeric' }));
+      return tab;
+    }));
+    text('dayPanelTitle', day === 0 ? `Today, ${dateFormat(date, { month: 'long', day: 'numeric' })}` : dateFormat(date, { weekday: 'long', month: 'long', day: 'numeric' }));
+    text('dayPanelPlace', state.place.name);
+
+    const top = element('div', 'panel-top');
+    const art = element('span', 'panel-icon'); art.innerHTML = icon(dayCode(day), true, Boolean(info?.hail)); art.setAttribute('aria-hidden', 'true');
+    const reading = element('div');
+    const range = element('p', 'panel-range', temperature(dailyValue('temperature_2m_max', day)));
+    range.append(element('span', '', ` ${temperature(dailyValue('temperature_2m_min', day))}`));
+    const name = element('p', 'panel-condition', condition(dayCode(day))); name.append(...stormBadges(info));
+    reading.append(range, name);
+    const sentences = [];
+    const wettest = peak('precipitation_probability', true, hours.filter((index) => index >= now)), chance = dailyValue('precipitation_probability_max', day);
+    if (finite(wettest) && hourlyValue('precipitation_probability', wettest) >= 20) sentences.push(`Rain is most likely around ${hourLabel(times[wettest])} (${Math.round(hourlyValue('precipitation_probability', wettest))}%).`);
+    else if (finite(chance)) sentences.push(day === 0 ? 'Little or no chance of rain for the rest of the day.' : 'Little or no chance of rain.');
+    const warmest = peak('temperature_2m'), coldest = peak('temperature_2m', false), windiest = peak('wind_gusts_10m');
+    if (finite(warmest) && warmest !== coldest) sentences.push(`Warmest around ${hourLabel(times[warmest])}, coldest around ${hourLabel(times[coldest])}.`);
+    if (finite(windiest) && hourlyValue('wind_gusts_10m', windiest) >= 35) sentences.push(`Gusts up to ${number(hourlyValue('wind_gusts_10m', windiest), ' km/h')} around ${hourLabel(times[windiest])}.`);
+    top.append(art, reading, element('p', 'panel-story', sentences.join(' ')));
+
+    // Four tiles: the day at a glance.
+    const parts = element('div', 'panel-parts');
+    [['After midnight', 0, 6], ['Morning', 6, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]].forEach(([label, from, to]) => {
+      const list = hours.filter((index) => { const hour = Number(times[index].slice(11, 13)); return hour >= from && hour < to; });
+      if (!list.length) return;
+      const codes = list.map(hourCode).filter(finite), worst = largest(codes);
+      const usual = [...codes].sort((a, b) => codes.filter((code) => code === b).length - codes.filter((code) => code === a).length)[0];
+      const code = worst >= 51 ? worst : usual, daylight = list.filter((index) => hourlyValue('is_day', index)).length >= list.length / 2;
+      const hail = list.some((index) => state.weather.wapk?.hours[index]?.hail);
+      const quiet = element('p', 'is-quiet');
+      quiet.append(element('span', '', `Rain ${number(largest(series('precipitation_probability', list)), '%')}`), element('span', '', `Wind ${number(average(series('wind_speed_10m', list)), ' km/h')}`));
+      const tile = element('article', 'panel-part'), picture = element('span', 'panel-part-icon');
+      picture.innerHTML = icon(code, daylight, hail); picture.setAttribute('aria-hidden', 'true');
+      tile.append(element('h4', '', label), picture, element('strong', '', temperature(average(series('temperature_2m', list)))),
+        element('p', '', code === 0 && !daylight ? 'Clear night' : condition(code)), quiet);
+      if (list[list.length - 1] < now) tile.classList.add('is-past');
+      parts.append(tile);
+    });
+
+    // Hour by hour: a temperature line over a table that scrolls sideways.
+    const scroll = element('div', 'panel-scroll'); scroll.tabIndex = 0; scroll.setAttribute('role', 'region'); scroll.setAttribute('aria-label', 'Hour by hour, scrolls sideways');
+    const table = element('table', 'panel-hours'); table.style.setProperty('--hours', hours.length);
+    const temps = hours.map((index) => hourlyValue('temperature_2m', index));
+    if (temps.length > 1 && temps.every(finite)) {
+      const low = Math.min(...temps), spread = Math.max(4, Math.max(...temps) - low);
+      const line = smoothLine(temps.map((value, index) => [index + .5, 88 - (value - low) / spread * 76]));
+      const chart = svgElement('svg', { viewBox: `0 0 ${hours.length} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+      chart.append(svgElement('path', { d: `${line}V100H.5Z`, class: 'panel-area' }), svgElement('path', { d: line, class: 'panel-line', 'vector-effect': 'non-scaling-stroke' }));
+      const row = element('tr', 'panel-chart'), cell = element('td'); cell.colSpan = hours.length; cell.append(chart); row.append(element('td', 'panel-label'), cell); table.append(row);
+    }
+    const addRow = (label, className, fill) => {
+      const row = element('tr', className), head = element('th', 'panel-label', label); head.scope = 'row'; row.append(head);
+      hours.forEach((index) => { const cell = element(className === 'is-time' ? 'th' : 'td'); if (className === 'is-time') cell.scope = 'col'; if (index < now) cell.classList.add('is-past'); if (index === now) cell.classList.add('is-now'); const value = fill(index); if (value instanceof Node) cell.append(value); else cell.innerHTML = value; row.append(cell); });
+      table.append(row);
+    };
+    const plain = (value) => element('span', '', value);
+    addRow('Time', 'is-time', (index) => plain(index === now ? 'Now' : hourLabel(times[index])));
+    addRow('Weather', 'is-icon', (index) => { const cell = element('span', 'panel-hour-icon'); cell.innerHTML = icon(hourCode(index), Boolean(hourlyValue('is_day', index)), Boolean(state.weather.wapk?.hours[index]?.hail)); cell.title = condition(hourCode(index)); cell.append(element('span', 'radar-sr-only', condition(hourCode(index)))); return cell; });
+    addRow('Temperature', 'is-strong', (index) => plain(temperature(hourlyValue('temperature_2m', index))));
+    addRow('Feels like', '', (index) => plain(temperature(hourlyValue('apparent_temperature', index))));
+    addRow('Chance of rain', 'is-rain', (index) => plain(number(hourlyValue('precipitation_probability', index), '%')));
+    addRow('Rain, mm', '', (index) => { const amount = hourlyValue('precipitation', index); return plain(!finite(amount) ? DASH : amount < .05 ? '0' : number(amount, '', 1)); });
+    addRow('Wind, km/h', '', (index) => {
+      const cell = plain(number(hourlyValue('wind_speed_10m', index))), from = hourlyValue('wind_direction_10m', index);
+      if (finite(from)) { const arrow = element('span', 'panel-arrow', '\u2193'); arrow.style.transform = `rotate(${from}deg)`; arrow.title = `From ${COMPASS[Math.round(from / 45) % 8]}`; arrow.setAttribute('aria-hidden', 'true'); cell.prepend(arrow); }
+      return cell;
+    });
+    addRow('Gusts, km/h', '', (index) => plain(number(hourlyValue('wind_gusts_10m', index))));
+    addRow('Humidity', '', (index) => plain(number(humidityAt(index), '%')));
+    addRow('Cloud', '', (index) => plain(number(hourlyValue('cloud_cover', index), '%')));
+    addRow('UV index', '', (index) => plain(number(hourlyValue('uv_index', index))));
+    scroll.append(table);
+
+    // Everything else about the day.
+    const facts = element('dl', 'panel-facts');
+    const fact = (label, value) => { if (!value || value === DASH) return; const item = element('div'); item.append(element('dt', '', label), element('dd', '', value)); facts.append(item); };
+    const sunrise = localDate(dailyValue('sunrise', day)), sunset = localDate(dailyValue('sunset', day));
+    const daylight = sunrise && sunset ? Math.round((sunset - sunrise) / 60000) : null;
+    const humidities = hours.map(humidityAt).filter(finite), visibilities = series('visibility'), dust = average(series('pm2_5')), freezing = series('freezing_level_height');
+    const uv = dailyValue('uv_index_max', day), direction = finite(windiest) ? hourlyValue('wind_direction_10m', windiest) : null;
+    fact('Rain in total', number(dailyValue('precipitation_sum', day), ' mm', 1));
+    fact('Strongest wind', finite(dailyValue('wind_speed_10m_max', day)) ? `${number(dailyValue('wind_speed_10m_max', day), ' km/h')}${finite(direction) ? ` from ${COMPASS[Math.round(direction / 45) % 8]}` : ''}` : '');
+    fact('Strongest gust', number(largest(series('wind_gusts_10m')), ' km/h'));
+    fact('Highest UV', finite(uv) ? `${number(uv, '', 1)}, ${uv < 3 ? 'low' : uv < 6 ? 'moderate' : uv < 8 ? 'high' : uv < 11 ? 'very high' : 'extreme'}` : '');
+    fact('Sunrise', timeLabel(dailyValue('sunrise', day))); fact('Sunset', timeLabel(dailyValue('sunset', day)));
+    fact('Daylight', finite(daylight) ? `${Math.floor(daylight / 60)}h ${daylight % 60}m` : '');
+    fact('Humidity', humidities.length ? `${Math.round(Math.min(...humidities))}% to ${Math.round(Math.max(...humidities))}%` : '');
+    fact('Lowest visibility', visibilities.length ? (Math.min(...visibilities) >= 10000 ? '10+ km' : number(Math.min(...visibilities) / 1000, ' km', 1)) : '');
+    fact('Fine dust (PM2.5)', finite(dust) ? `${Math.round(dust)} µg/m³ average` : '');
+    if (state.weather.elevation > 1200 || (freezing.length && Math.min(...freezing) < 3000)) fact('Freezing level', freezing.length ? number(Math.min(...freezing), ' m') : '');
+    if (info?.intensity) fact('Storm strength', INTENSITY[info.intensity]);
+    if (info?.hail) fact('Hail', info.graupel ? 'Soft hail possible in showers' : 'Possible in storms');
+
+    byId('dayPanelBody').replaceChildren(top, parts, element('h3', '', 'Hour by hour'), scroll, element('h3', '', 'More about this day'), facts);
   }
   function renderHighlights(current) {
     const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const direction = current.windVariable ? 'Variable' : finite(current.windDirection) ? compass[Math.round(current.windDirection / 45) % 8] : DASH;
     const gusts = finite(current.windGusts) ? `Gusts ${number(current.windGusts, ' km/h')}` : current.source ? 'No gusts reported' : `Gusts ${DASH}`;
     text('windValue', number(current.windSpeed, ' km/h'));
-    text('windDescription', current.windSpeed === 0 ? 'Calm' : `${direction} \u00b7 ${gusts}`);
+    text('windDescription', current.windSpeed === 0 ? 'Calm' : `${direction}, ${gusts[0].toLowerCase()}${gusts.slice(1)}`);
     byId('compassNeedle').style.transform = `rotate(${finite(current.windDirection) ? current.windDirection : 0}deg)`;
     const humidity = current.humidity;
     text('humidityValue', number(humidity, '%'));
@@ -512,11 +729,11 @@
     byId('humidityMeter').style.width = `${finite(humidity) ? clamp(humidity, 0, 100) : 0}%`;
     const uv = hourlyValue('uv_index');
     const uvLevel = !finite(uv) ? 'Unavailable' : uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
-    text('uvValue', number(uv, '', 1)); text('uvDescription', `${uvLevel} \u00b7 Daily peak ${number(dailyValue('uv_index_max'), '', 1)}`);
+    text('uvValue', number(uv, '', 1)); text('uvDescription', `${uvLevel}, peaks at ${number(dailyValue('uv_index_max'), '', 1)} today`);
     byId('uvMeter').style.width = `${finite(uv) ? clamp(uv / 12 * 100, 0, 100) : 0}%`;
     const visibility = current.visibility;
     text('visibilityValue', !finite(visibility) ? DASH : current.visibilityAtLeast ? '10+ km' : number(visibility / 1000, ' km', 1));
-    text('visibilityDescription', !finite(visibility) ? 'Unavailable' : visibility >= 10000 ? 'Clear visibility across the horizon' : visibility >= 4000 ? 'Some haze on the horizon' : 'Reduced visibility');
+    text('visibilityDescription', !finite(visibility) ? 'Unavailable' : visibility >= 10000 ? 'You can see far' : visibility >= 4000 ? 'Slightly hazy' : 'Poor, drive with care');
     const sunrise = dailyValue('sunrise'), sunset = dailyValue('sunset');
     text('sunriseValue', timeLabel(sunrise)); text('sunsetValue', timeLabel(sunset));
     const start = localDate(sunrise), end = localDate(sunset), now = localDate(state.weather.current.time);
@@ -540,7 +757,7 @@
       state.air = payload.current;
       const aqi = payload.current.us_aqi;
       const level = aqi <= 50 ? 'Good' : aqi <= 100 ? 'Moderate' : aqi <= 150 ? 'Unhealthy for sensitive groups' : aqi <= 200 ? 'Unhealthy' : aqi <= 300 ? 'Very unhealthy' : 'Hazardous';
-      text('airValue', number(aqi)); text('airDescription', `${level} \u00b7 US AQI`);
+      text('airValue', number(aqi)); text('airDescription', level);
       byId('airMeter').style.width = `${clamp(aqi / 300 * 100, 0, 100)}%`;
       byId('airMeter').style.background = aqi <= 50 ? '#55a782' : aqi <= 100 ? '#d7b34e' : aqi <= 150 ? '#db9952' : '#d16d81';
     } catch {
@@ -706,7 +923,7 @@
     const observed = metarObservedAt(candidate.metar);
     return observed && Date.now() - observed <= METAR_STALE_MINUTES * 60000 ? { ...candidate, observed } : null;
   }
-  function currentConditions() {
+  function forecastAndMetarConditions() {
     const model = state.weather.current;
     const conditions = {
       source: null, temperature: model.temperature_2m, apparent: model.apparent_temperature,
@@ -742,6 +959,75 @@
     conditions.condition = metarCondition(metar, conditions.isDay);
     return conditions;
   }
+  function currentConditions() {
+    const conditions = forecastAndMetarConditions();
+    const live = liveStation(conditions.temperature);
+    const rain = stationRainNow();
+    if (live) {
+      const { station } = live;
+      const use = (value, fallback) => finite(value) ? value : fallback;
+      Object.assign(conditions, {
+        source: live,
+        temperature: station.temp,
+        humidity: use(station.humidity, conditions.humidity),
+        dewPoint: use(station.dew, conditions.dewPoint),
+        windSpeed: use(station.wind, conditions.windSpeed),
+        windDirection: finite(station.windDir) && station.wind > 0 ? station.windDir : finite(station.wind) ? null : conditions.windDirection,
+        windVariable: finite(station.wind) ? false : conditions.windVariable,
+        windGusts: finite(station.gust) && station.gust > (station.wind || 0) ? station.gust : finite(station.wind) ? null : conditions.windGusts,
+        pressure: use(station.pressure, conditions.pressure)
+      });
+      conditions.apparent = use(apparentTemperature(conditions.temperature, conditions.humidity, conditions.windSpeed), conditions.apparent);
+    }
+    // A rain gauge close by that is catching rain right now outranks a dry forecast or airport report.
+    if (rain && conditions.weatherCode < 51) {
+      conditions.weatherCode = rain.station.rainRate >= 7.6 ? 65 : rain.station.rainRate >= 2.5 ? 63 : 61;
+      conditions.condition = condition(conditions.weatherCode);
+    }
+    return conditions;
+  }
+
+  // WeatherPK's own station network. Readings come from the station Worker every few minutes.
+  const STATIONS_API = 'https://api.weatherpk.com';
+  const STATION_MAX_KM = 25;
+  const STATION_STALE_MINUTES = 30;
+  const STATION_RAIN_KM = 10;
+  async function loadStations(requestId) {
+    if (state.stations && Date.now() - state.stationsAt < 4 * 60000) return;
+    if (!state.stationsRequest) {
+      state.stationsRequest = requestJSON(`${STATIONS_API}/stations`, new AbortController(), 12000)
+        .then((payload) => {
+          state.stations = (payload.stations || []).filter((s) => finite(s.lat) && finite(s.lon) && finite(s.at));
+          state.stationsAt = Date.now();
+          document.dispatchEvent(new CustomEvent('atmos:stations', { detail: { stations: state.stations } }));
+        })
+        .catch(() => { /* Without stations the page uses METAR and the forecast. */ })
+        .finally(() => { state.stationsRequest = null; });
+    }
+    await state.stationsRequest;
+    if (requestId === state.forecastId && state.weather) renderWeather();
+  }
+  function nearbyStations(test, maxKm) {
+    if (!state.stations || !state.place) return [];
+    return state.stations
+      .filter((station) => Date.now() - station.at <= STATION_STALE_MINUTES * 60000 && test(station))
+      .map((station) => ({ station, distance: distanceKm(state.place, { latitude: station.lat, longitude: station.lon }) }))
+      .filter((candidate) => candidate.distance <= maxKm)
+      .sort((a, b) => a.distance - b.distance);
+  }
+  // The nearest fresh station with a temperature. Beyond 8 km a station that disagrees with the forecast by
+  // more than 6 °C is probably at a different height (a hill station near a valley town), so it is skipped.
+  function liveStation(forecastTemperature) {
+    const found = nearbyStations((station) => finite(station.temp), STATION_MAX_KM)
+      .find(({ station, distance }) => distance <= 8 || !finite(forecastTemperature) || Math.abs(station.temp - forecastTemperature) <= 6);
+    return found ? { ...found, observed: new Date(found.station.at) } : null;
+  }
+  function stationRainNow() {
+    return nearbyStations((station) => finite(station.rainRate), STATION_RAIN_KM).find(({ station }) => station.rainRate > 0.2) || null;
+  }
+  function distanceLabel(km) {
+    return km < 1 ? 'under 1 km away' : `${Math.round(km)} km away`;
+  }
   function metarWind(metar) {
     if (!finite(metar.wind_kph)) return DASH;
     if (metar.wind_kph === 0) return 'Calm';
@@ -764,8 +1050,8 @@
     if (state.metarStatus !== 'ready' || !state.metar) {
       const messages = {
         loading: 'Finding the nearest airport report…',
-        none: `No airport reports within ${METAR_MAX_KM} km of ${state.place.name}, so current conditions come from the forecast model.`,
-        error: 'Airport reports are temporarily unavailable, so current conditions come from the forecast model.'
+        none: `No airport reports within ${METAR_MAX_KM} km of ${state.place.name}, so current conditions come from the forecast.`,
+        error: 'Airport reports are temporarily unavailable, so current conditions come from the forecast.'
       };
       body.replaceChildren(element('p', 'empty-state', messages[state.metarStatus] || messages.error));
       return;
@@ -776,7 +1062,7 @@
       const copy = element('div', 'metar-station-copy');
       copy.append(element('strong', '', `Nearest airport: ${metar.airport_name || metar.icao}`), element('span', 'metar-when', `${Math.round(distance)} km away`));
       station.append(element('span', 'metar-icao', metar.icao || '—'), copy);
-      body.replaceChildren(station, element('p', 'metar-note', `${state.place.name} is outside this airport's ${radius} km coverage area, so current conditions above come from the forecast model.`));
+      body.replaceChildren(station, element('p', 'metar-note', `${state.place.name} is outside this airport's ${radius} km coverage area, so current conditions above come from the forecast.`));
       return;
     }
     const category = flightCategory(metar);
@@ -809,7 +1095,7 @@
 
     const parts = [station, grid];
     parts.push(element('p', 'metar-note', stale
-      ? `This report is more than ${METAR_STALE_MINUTES} minutes old, so current conditions above come from the forecast model.`
+      ? `This report is more than ${METAR_STALE_MINUTES} minutes old, so current conditions above come from the forecast.`
       : `${state.place.name} is within this airport's ${radius} km coverage, so current conditions above use this report.`));
     const raw = element('div', 'metar-raw');
     raw.append(element('span', '', 'Raw METAR'), element('code', '', metar.raw_text || 'Unavailable'));
@@ -872,7 +1158,7 @@
   });
   byId('savedCities').addEventListener('click', (event) => {
     const button = event.target.closest('[data-saved-key]');
-    const city = button && state.saved.find((saved) => cityKey(saved) === button.dataset.savedKey);
+    const city = button && listedPlaces().find((saved) => cityKey(saved) === button.dataset.savedKey);
     if (city) { closeSearch(); byId('cityInput').value = ''; loadWeather(city); }
   });
   byId('saveButton').addEventListener('click', () => {
@@ -893,10 +1179,18 @@
   byId('themeButton').addEventListener('click', () => {
     state.theme = state.theme === 'light' ? 'dark' : 'light'; savePreferences(); applySettings();
   });
-  byId('chartTabs').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-metric]');
-    if (!button || !['temperature', 'rain'].includes(button.dataset.metric)) return;
-    state.metric = button.dataset.metric; renderChart();
+  byId('hourRange').addEventListener('input', (event) => { stopPlaying(); setHour(Number(event.target.value)); });
+  byId('hourPlay').addEventListener('click', togglePlaying);
+  byId('hourNow').addEventListener('click', () => { stopPlaying(); setHour(0); });
+  // Tap an hour, or with a mouse drag along the strip.
+  byId('hourly').addEventListener('click', (event) => {
+    const item = event.target.closest('[data-hour]');
+    if (item) { stopPlaying(); setHour(Number(item.dataset.hour)); }
+  });
+  byId('hourStrip').addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'mouse' || event.buttons !== 1 || !state.weather) return;
+    const box = byId('hourStrip').getBoundingClientRect();
+    stopPlaying(); setHour(Math.floor((event.clientX - box.left) / box.width * stripHours()), false);
   });
   byId('week').addEventListener('click', (event) => {
     const button = event.target.closest('[data-day]');
@@ -907,6 +1201,13 @@
       row.classList.toggle('is-selected', active); row.setAttribute('aria-pressed', String(active));
     });
     renderDayDetails();
+    openDayPanel(state.selectedDay);
+  });
+  byId('dayPanelClose').addEventListener('click', () => byId('dayPanel').close());
+  byId('dayPanel').addEventListener('click', (event) => {
+    if (event.target === byId('dayPanel')) { byId('dayPanel').close(); return; }
+    const tab = event.target.closest('[data-panel-day]');
+    if (tab) openDayPanel(Number(tab.dataset.panelDay));
   });
   byId('refreshButton').addEventListener('click', () => loadWeather());
   byId('retryButton').addEventListener('click', () => loadWeather());
@@ -929,7 +1230,7 @@
     text('locationLabel', 'Locating\u2026');
     const finish = () => {
       state.locating = false;
-      button.disabled = false; button.setAttribute('aria-busy', 'false'); text('locationLabel', 'Current location');
+      button.disabled = false; button.setAttribute('aria-busy', 'false'); text('locationLabel', 'My location');
     };
     const useLocation = async (coords, approximateHint = 'Turn on location services for a precise forecast.') => {
       let place = null;
@@ -968,8 +1269,10 @@
   // Read-only view of the dashboard for views.js and the map; changes are announced via atmos:place, atmos:theme and atmos:unit.
   window.Atmos = Object.freeze({
     get place() { return { ...state.place }; }, get theme() { return state.theme; }, get unit() { return state.unit; },
+    // WeatherPK's weather stations for the map; loadStations() fetches them if they are missing or old.
+    get stations() { return state.stations || []; }, loadStations: () => loadStations(-1),
     // For the map's point forecast and picker.
-    fetchForecast, condition, lookupPlace: (latitude, longitude) => lookupPlace({ latitude, longitude }),
+    fetchForecast, condition, open: (city) => loadWeather(city), lookupPlace: (latitude, longitude) => lookupPlace({ latitude, longitude }),
     // Each forecast day's classified weather (storm tier, hail, storm strength), for the Health section.
     get forecastDays() {
       if (!state.weather?.daily?.time) return [];
@@ -980,7 +1283,7 @@
       });
     }
   });
-  applySettings(); renderSaved();
+  applySettings(); renderSaved(); showPlaying();
   // A link may name a place (?lat=…&lon=…, as the WAPK app's map does). Otherwise the first visit, and every visit
   // once location is allowed, starts from the visitor's own location, as on Windy.
   const linked = new URLSearchParams(window.location.search);
