@@ -324,7 +324,11 @@
   window.addEventListener('resize', () => { const now = canvas.clientWidth < 620; if (now !== phone) { phone = now; if (state.places.length) renderPins(); } }, { passive: true });
 
   async function load() {
-    const get = async (url) => { const response = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (!response.ok) throw new Error(`${url} returned ${response.status}`); return response.json(); };
+    // One retry: on some networks Chrome's first (HTTP/3) attempt fails and the next one goes through.
+    const get = async (url, retry = true) => {
+      try { const response = await fetch(url, { signal: AbortSignal.timeout(20000) }); if (!response.ok) throw new Error(`${url} returned ${response.status}`); return await response.json(); }
+      catch (error) { if (!retry) throw error; await new Promise((done) => setTimeout(done, 800)); return get(url, false); }
+    };
     try {
       const [weather, shape] = await Promise.all([get(DATA_URL), get('terrain.json?v=1')]);
       state.places = (weather.places || []).filter((place) => place.days?.length >= 7);

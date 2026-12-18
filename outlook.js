@@ -38,7 +38,9 @@
 
   async function load(force) {
     if (!force && state.data && Date.now() - state.loadedAt < REFRESH_MS) return state.data;
-    state.loading ||= fetch(DATA_URL, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) })
+    // One retry on a network error: on some networks Chrome's first (HTTP/3) attempt fails and the next one goes through.
+    const request = () => fetch(DATA_URL, { cache: 'no-cache', signal: AbortSignal.timeout(20_000) });
+    state.loading ||= request().catch(() => new Promise((done) => setTimeout(done, 800)).then(request))
       .then((response) => {
         if (!response.ok) throw Object.assign(new Error(`outlook returned ${response.status}`), { notReady: response.status === 404 });
         return response.json();

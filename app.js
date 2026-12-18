@@ -1024,8 +1024,18 @@
   }
   function stationRainNow() {
     // Raining: a rain rate above zero, or the gauge's total rose in the last 30 minutes (some gauges report no rate).
-    return nearbyStations((station) => finite(station.rainRate) || finite(station.lastRainAt), STATION_RAIN_KM)
-      .find(({ station }) => station.rainRate > 0.2 || (finite(station.lastRainAt) && Date.now() - station.lastRainAt <= 30 * 60000)) || null;
+    const wet = nearbyStations((station) => finite(station.rainRate) || finite(station.lastRainAt), STATION_RAIN_KM)
+      .filter(({ station }) => station.rainRate > 0.2 || (finite(station.lastRainAt) && Date.now() - station.lastRainAt <= 30 * 60000));
+    if (!wet.length) return null;
+    // One gauge alone is not believed against an airport report nearby that has no rain or showers in it
+    // (a faulty or blocked gauge once showed heavy rain in Islamabad under a clear sky).
+    const metar = liveMetar()?.metar;
+    if (wet.length < 2 && metar && !metarHasPrecipitation(metar)) return null;
+    return wet[0];
+  }
+  function metarHasPrecipitation(metar) {
+    const body = String(metar.raw_text || '').split(/\s(?:RMK|NOSIG|TEMPO|BECMG)\b/)[0].split(/\s+/).slice(2);
+    return body.some((token) => /^(?:[+-]|VC)?(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|PL|GR|GS|UP)+$/.test(token) || /^(?:VC)?(?:TS|SH)$/.test(token) || /CB$/.test(token));
   }
   function distanceLabel(km) {
     return km < 1 ? 'under 1 km away' : `${Math.round(km)} km away`;

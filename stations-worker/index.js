@@ -146,8 +146,23 @@ function clean(rows) {
     list.push(station);
   }
   dropOutliers(list);
+  checkRain(list);
   for (const station of list) Object.assign(station, regionOf(station.lat, station.lon));
   return list;
+}
+
+// Rain a gauge reports but cannot be real (a blocked or tipping bucket, cleaning or a test): a "today" total
+// larger than the last-24-hours total means its totals are broken, so its rain is dropped; rain falling now
+// while the station's own humidity is under 60 % is dropped too (real rain brings humidity well above 80 %).
+function checkRain(list) {
+  for (const station of list) {
+    const brokenTotals = station.rainToday !== null && station.rain24h !== null && station.rainToday > station.rain24h + 0.5;
+    if (brokenTotals) {
+      station.rainToday = null; station.rain24h = null; station.rainRate = null; station.rainSuspect = true;
+    } else if (station.rainRate > 0 && station.humidity !== null && station.humidity < 60) {
+      station.rainRate = 0; station.rainSuspect = true;
+    }
+  }
 }
 
 // A temperature far from every nearby station's (more than 8 °C from the median within 30 km) is a sensor fault.
@@ -170,7 +185,9 @@ function markRecentRain(stations, previous) {
   const now = Date.now();
   for (const station of stations) {
     const old = before.get(station.id);
-    const rising = old && station.rainToday !== null && old.rainToday !== null && station.rainToday > old.rainToday && station.at > old.at;
+    if (station.rainSuspect) continue; // Its rain is not trusted, including any it "had" a moment ago.
+    const tooDry = station.humidity !== null && station.humidity < 60;
+    const rising = !tooDry && old && station.rainToday !== null && old.rainToday !== null && station.rainToday > old.rainToday && station.at > old.at;
     if (station.rainRate > 0 || rising) station.lastRainAt = Math.min(now, station.at);
     else if (old?.lastRainAt) station.lastRainAt = old.lastRainAt;
   }
