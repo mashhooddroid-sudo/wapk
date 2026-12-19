@@ -15,6 +15,8 @@
   const updated = byId('outlookUpdated');
   const state = { data: null, loadedAt: 0, loading: null, lang: 'en' };
   try { if (localStorage.getItem(LANG_KEY) === 'ur') state.lang = 'ur'; } catch { /* storage unavailable */ }
+  // /ur/outlook is the Urdu page and /outlook the English one, whatever was chosen before.
+  if (window.WEATHERPK_OUTLOOK_LANG) state.lang = window.WEATHERPK_OUTLOOK_LANG;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -188,7 +190,8 @@
   }
 
   async function show() {
-    if (!state.data) root.replaceChildren(el('p', 'empty-state', 'Loading the outlook…'));
+    // The /outlook pages arrive with the outlook already written in (site-worker.js); it stays until the live one is drawn.
+    if (!state.data && !root.dataset.prerendered) root.replaceChildren(el('p', 'empty-state', 'Loading the outlook…'));
     try {
       await load(false);
       render();

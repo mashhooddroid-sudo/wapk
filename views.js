@@ -116,7 +116,7 @@
     overview.hidden = true;
     outlook.hidden = false;
     document.body.classList.remove('view-maps');
-    document.title = '7-day outlook | WeatherPK';
+    document.title = window.WEATHERPK_VIEW === OUTLOOK_HASH ? baseTitle : '7-day outlook | WeatherPK';
     if (!wasVisible) {
       window.scrollTo({ top: 0, behavior: 'auto' });
       byId('outlookHeading')?.focus({ preventScroll: true });
@@ -139,7 +139,8 @@
   }
 
   function route() {
-    const hash = embedded ? MAPS_HASH : decodeURIComponent(window.location.hash.slice(1));
+    // /outlook and /ur/outlook open on the outlook (WEATHERPK_VIEW); a hash still picks any other view.
+    const hash = embedded ? MAPS_HASH : decodeURIComponent(window.location.hash.slice(1)) || window.WEATHERPK_VIEW || '';
     if (hash === MAPS_HASH) showMaps(); else if (hash === HEALTH_HASH) showHealth(); else if (hash === OUTLOOK_HASH) showOutlook(); else showOverview(hash);
     markNavigation(hash);
   }
