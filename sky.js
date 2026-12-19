@@ -4,7 +4,9 @@
   // The living sky behind the site: one WebGL scene driven by the chosen city's weather and time of day.
   // app.js announces each scene with the `atmos:sky` event; the picture eases from one scene to the next.
   // It draws at about 30 frames a second, only while it can be seen, and lowers its own resolution on slow devices.
-  // Without WebGL, the CSS gradient on .sky is shown instead.
+  // It starts once the page has loaded and gone quiet, so it never delays the forecast. Without WebGL, or where
+  // WebGL is drawn by the processor instead of a graphics chip (far too slow for this), the CSS gradient on .sky
+  // is shown instead.
   const canvas = document.getElementById('sky');
   const root = document.documentElement;
   if (!canvas || root.classList.contains('is-embed') || new URLSearchParams(location.search).get('embed') === '1') return;
@@ -123,11 +125,22 @@ c+=(h(gl_FragCoord.xy+fract(t))-.5)*.022;gl_FragColor=vec4(c,1.);}`;
 
   const gl = canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' });
   if (!gl) return;
+  const chip = gl.getExtension('WEBGL_debug_renderer_info');
+  if (chip && /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gl.getParameter(chip.UNMASKED_RENDERER_WEBGL))) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return; }
   const shader = (type, source) => { const item = gl.createShader(type); gl.shaderSource(item, source); gl.compileShader(item); return item; };
   let uniforms = {};
-  function start() {
+  // Compiling the sky's shader can take seconds (notably on Windows). Where the browser can do it in the background,
+  // wait for it without blocking the page; asking for the link status any earlier would block until it is done.
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  function start(done) {
     const program = gl.createProgram();
     gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT)); gl.linkProgram(program);
+    const finish = () => { if (!gl.isContextLost() && use(program)) done(); };
+    if (!parallel) { finish(); return; }
+    const wait = () => (gl.isContextLost() ? null : gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) ? finish() : setTimeout(wait, 60));
+    wait();
+  }
+  function use(program) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -138,7 +151,7 @@ c+=(h(gl_FragCoord.xy+fract(t))-.5)*.022;gl_FragColor=vec4(c,1.);}`;
     ['res', 'sun', 'moon', 't', 'ct', 'cov', 'dk', 'rain', 'snow', 'wet', 'fog', 'fl', 'star', 'rid', 'ph', 'slant', 'mr', 's0', 's1', 's2', 'sc', 'cl'].forEach((name) => { uniforms[name] = gl.getUniformLocation(program, name); });
     return true;
   }
-  if (!start()) return;
+  let ready = false;
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   let weather = { hour: new Date().getHours() + new Date().getMinutes() / 60, code: 1, cloud: 30 };
@@ -146,7 +159,7 @@ c+=(h(gl_FragCoord.xy+fract(t))-.5)*.022;gl_FragColor=vec4(c,1.);}`;
   let frame = 0, last = 0, time = 40, cloudTime = 3, scale = .7, slow = 0, seen = 0, drawn = '';
 
   const visible = () => !document.hidden && !document.body.classList.contains('view-maps') && window.scrollY < window.innerHeight;
-  function schedule() { if (!frame && visible()) frame = requestAnimationFrame(draw); }
+  function schedule() { if (ready && !frame && visible()) frame = requestAnimationFrame(draw); }
 
   function draw(now) {
     frame = 0;
@@ -189,11 +202,13 @@ c+=(h(gl_FragCoord.xy+fract(t))-.5)*.022;gl_FragColor=vec4(c,1.);}`;
 
   document.addEventListener('atmos:sky', (event) => { weather = event.detail; target = build(weather); schedule(); });
   canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); canvas.classList.remove('is-ready'); cancelAnimationFrame(frame); frame = 0; });
-  canvas.addEventListener('webglcontextrestored', () => { drawn = ''; if (start()) schedule(); });
+  canvas.addEventListener('webglcontextrestored', () => { drawn = ''; if (ready) start(schedule); });
   document.addEventListener('visibilitychange', schedule);
   window.addEventListener('scroll', schedule, { passive: true });
   window.addEventListener('resize', () => { target = build(weather); schedule(); }, { passive: true });
   window.addEventListener('hashchange', () => setTimeout(schedule));
   still.addEventListener('change', schedule);
-  schedule();
+  const begin = () => start(() => { ready = true; schedule(); });
+  const quiet = () => ('requestIdleCallback' in window ? requestIdleCallback(begin, { timeout: 2500 }) : setTimeout(begin, 400));
+  if (document.readyState === 'complete') quiet(); else window.addEventListener('load', quiet, { once: true });
 })();
