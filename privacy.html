@@ -4,6 +4,7 @@
   <script>/* Visitors on the old address move to weatherpk.com; the Android app's embedded map (?embed=1) stays. */if(location.hostname==='wapk.pages.dev'&&!/[?&]embed=1/.test(location.search))location.replace('https://weatherpk.com'+location.pathname.replace(/\.html$/,'').replace(/\/index$/,'/')+location.search+location.hash);</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="google-adsense-account" content="ca-pub-5429334285585983">
   <meta name="theme-color" content="#050d20">
   <script>
     try { const saved = JSON.parse(localStorage.getItem('atmos.preferences.v1') || '{}'); if (saved?.theme === 'light') document.documentElement.dataset.theme = 'light'; } catch { /* dark is the default */ }
@@ -35,8 +36,8 @@
   </header>
   <main id="content" class="info-content">
     <h1>Privacy policy</h1>
-    <p class="info-date">Effective 17 December 2026</p>
-    <p class="info-lead">WeatherPK has no user accounts and no advertising, and it does not sell personal information. Your location is used to show your local weather.</p>
+    <p class="info-date">Effective 19 December 2026</p>
+    <p class="info-lead">WeatherPK has no user accounts and does not sell personal information. The site shows ads from Google, as explained below. Your location is used to show your local weather.</p>
 
     <h2>Your location</h2>
     <p>Your browser asks for permission before sharing your precise location. If you allow it, your coordinates are sent to the services that return your forecast, air quality and place name. On later visits, the site uses your location again for as long as the permission stays on.</p>
@@ -44,7 +45,11 @@
     <p>We do not keep a history of visitors' locations.</p>
 
     <h2>What is saved on your device</h2>
-    <p>The site saves your settings in your browser's local storage: your last place, saved cities, temperature unit, theme, outlook language and map choices. They stay on your device until you clear this site's data in your browser. WeatherPK does not set advertising or tracking cookies.</p>
+    <p>The site saves your settings in your browser's local storage: your last place, saved cities, temperature unit, theme, outlook language and map choices. They stay on your device until you clear this site's data in your browser. WeatherPK itself does not set advertising or tracking cookies; Google's ads may, as described under Advertising.</p>
+
+    <h2>Advertising</h2>
+    <p>WeatherPK uses Google AdSense to show ads. Google and its partners use cookies and similar technologies to show ads based on your visits to this and other websites, and to measure them. You can read <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">how Google uses information from sites that use its services</a>.</p>
+    <p>You can turn off personalised ads in <a href="https://adssettings.google.com" rel="noopener">Google's ad settings</a>, or turn off many other companies' personalised ads at <a href="https://www.aboutads.info/choices/" rel="noopener">aboutads.info</a>. Visitors in the European Economic Area, the United Kingdom and Switzerland are asked for consent first. Ads are not shown inside the WeatherPK app.</p>
 
     <h2>Services the site connects to</h2>
     <p>To show weather and maps, your browser connects to the services below. Like any website you visit, they receive your IP address and basic browser details. Some also receive the place you are viewing or searching for. Each handles that information under its own privacy policy.</p>
@@ -58,6 +63,7 @@
         <tr><th scope="row">OpenStreetMap, Esri and Amazon Web Services</th><td>Map images, map search and terrain</td></tr>
         <tr><th scope="row">Pakistan Meteorological Department</th><td>Radar images</td></tr>
         <tr><th scope="row">Railway</th><td>Hosting the backup lightning feed</td></tr>
+        <tr><th scope="row">Google AdSense</th><td>Advertising</td></tr>
         <tr><th scope="row">Google Fonts and unpkg</th><td>Fonts and map software</td></tr>
       </tbody>
     </table>

@@ -2,7 +2,7 @@
 // go (<div class="ad-slot" data-slot="…">) stays hidden until its ad unit's ID is filled in below.
 // No ads inside the Android app (?embed=1, a WebView, which AdSense does not allow) or on the full-screen map.
 (() => {
-  const CLIENT = '';
+  const CLIENT = 'ca-pub-5429334285585983';
   const SLOTS = {
     'home-middle': '', // between "Right now" and "Across Pakistan"
     'home-bottom': '', // after the airport report (and the climate on city pages)
@@ -16,7 +16,10 @@
   script.async = true;
   script.crossOrigin = 'anonymous';
   script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${CLIENT}`;
-  document.head.append(script);
+  // Fetched once the page has loaded and gone quiet, so ads never slow the weather down.
+  const add = () => document.head.append(script);
+  const later = () => (window.requestIdleCallback ? requestIdleCallback(add, { timeout: 3000 }) : setTimeout(add, 1));
+  if (document.readyState === 'complete') later(); else window.addEventListener('load', later, { once: true });
 
   // An ad is requested only when its place first scrolls into view; a hidden view has no width to fill.
   const watcher = new IntersectionObserver((entries) => {

@@ -20,7 +20,7 @@ $files = @(
   'app.js', 'home.js', 'sky.js', 'terrain.js', 'terrain.json', 'terrain.webp', 'icons.js', 'forecast.js', 'globe.js', 'radar.js', 'views.js', 'weather-logic.js',
   'health.js', 'outlook.js', 'ads.js', 'pointforecast.js', 'imdradar.js', 'borders.json',
   'logo.png', 'elevation.bin', 'station-area.json', 'wapk-logo.png', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png',
-  'site.webmanifest', 'robots.txt', 'sitemap.xml', '_headers'
+  'site.webmanifest', 'robots.txt', 'ads.txt', 'sitemap.xml', '_headers'
 )
 
 $dist = Join-Path $env:TEMP 'weatherpk-dist'
