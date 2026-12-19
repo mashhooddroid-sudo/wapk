@@ -12,6 +12,9 @@ const SITE = 'https://weatherpk.com';
 const dist = process.argv[2];
 if (!dist) throw new Error('usage: node city-pages.mjs <dist folder>');
 const cities = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'cities.json'), 'utf8'));
+// Where PMD has a station for the city (build_pmd_normals.mjs), its official averages replace the modelled ones.
+const official = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'pmd-normals.json'), 'utf8'));
+for (const city of cities) if (official[city.slug]) Object.assign(city, { months: official[city.slug].months, official: official[city.slug] });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const PROVINCES = ['Islamabad Capital Territory', 'Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Gilgit-Baltistan', 'Azad Kashmir'];
 
@@ -70,6 +73,14 @@ function story(city) {
   return lines.join(' ');
 }
 
+function climateNote(city) {
+  if (!city.official) return "Approximate averages for 2001 to 2025, adjusted for the city's height.";
+  const { station, period } = city.official;
+  const when = period ? `for ${period.replace('–', ' to ')}` : 'over many years';
+  const where = station === city.name ? `at its ${station} weather station` : `at the ${station} weather station`;
+  return `Official averages from the Pakistan Meteorological Department ${when}, measured ${where}.`;
+}
+
 function climateSection(city) {
   const rows = city.months.map((m, i) => `<tr><th scope="row">${MONTHS[i]}</th><td>${m.high}°</td><td>${m.low}°</td><td>${m.rain} mm</td></tr>`).join('');
   const nearby = cities.filter((other) => other !== city).sort((a, b) => km(city, a) - km(city, b)).slice(0, 8);
@@ -77,7 +88,7 @@ function climateSection(city) {
           <div class="section-head"><div><h2 id="climateHeading">${esc(city.name)} climate</h2><p>What the weather is usually like, month by month.</p></div></div>
           <p class="climate-story">${esc(story(city))}</p>
           <div class="climate-table-wrap"><table class="climate-table"><caption>Average weather in ${esc(city.name)} by month</caption><thead><tr><th scope="col">Month</th><th scope="col">High</th><th scope="col">Low</th><th scope="col">Rain</th></tr></thead><tbody>${rows}</tbody></table></div>
-          <p class="climate-note">Approximate averages for 2001 to 2025, adjusted for the city's height. High and low are the average daytime high and night-time low; rain is the month's total.</p>
+          <p class="climate-note">${esc(climateNote(city))} High and low are the average daytime high and night-time low; rain is the month's total.</p>
           <nav class="climate-nearby" aria-labelledby="nearbyHeading"><h3 id="nearbyHeading">Weather in nearby cities</h3><div>${nearby.map((other) => `<a href="/weather/${other.slug}">${esc(other.name)}</a>`).join('')}<a href="/weather">All cities</a></div></nav>
         </section>`;
 }

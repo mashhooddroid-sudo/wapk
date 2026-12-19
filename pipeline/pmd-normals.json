@@ -1,0 +1,1982 @@
+{
+ "islamabad": {
+  "station": "Islamabad Airport",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 4,
+    "rain": 55
+   },
+   {
+    "high": 20,
+    "low": 7,
+    "rain": 93
+   },
+   {
+    "high": 25,
+    "low": 11,
+    "rain": 95
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 58
+   },
+   {
+    "high": 36,
+    "low": 22,
+    "rain": 40
+   },
+   {
+    "high": 38,
+    "low": 25,
+    "rain": 78
+   },
+   {
+    "high": 35,
+    "low": 25,
+    "rain": 311
+   },
+   {
+    "high": 34,
+    "low": 24,
+    "rain": 317
+   },
+   {
+    "high": 33,
+    "low": 22,
+    "rain": 135
+   },
+   {
+    "high": 31,
+    "low": 16,
+    "rain": 34
+   },
+   {
+    "high": 25,
+    "low": 9,
+    "rain": 18
+   },
+   {
+    "high": 20,
+    "low": 5,
+    "rain": 26
+   }
+  ]
+ },
+ "rawalpindi": {
+  "station": "Islamabad Airport",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 4,
+    "rain": 55
+   },
+   {
+    "high": 20,
+    "low": 7,
+    "rain": 93
+   },
+   {
+    "high": 25,
+    "low": 11,
+    "rain": 95
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 58
+   },
+   {
+    "high": 36,
+    "low": 22,
+    "rain": 40
+   },
+   {
+    "high": 38,
+    "low": 25,
+    "rain": 78
+   },
+   {
+    "high": 35,
+    "low": 25,
+    "rain": 311
+   },
+   {
+    "high": 34,
+    "low": 24,
+    "rain": 317
+   },
+   {
+    "high": 33,
+    "low": 22,
+    "rain": 135
+   },
+   {
+    "high": 31,
+    "low": 16,
+    "rain": 34
+   },
+   {
+    "high": 25,
+    "low": 9,
+    "rain": 18
+   },
+   {
+    "high": 20,
+    "low": 5,
+    "rain": 26
+   }
+  ]
+ },
+ "lahore": {
+  "station": "Lahore City",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 8,
+    "rain": 22
+   },
+   {
+    "high": 22,
+    "low": 11,
+    "rain": 32
+   },
+   {
+    "high": 28,
+    "low": 16,
+    "rain": 32
+   },
+   {
+    "high": 34,
+    "low": 21,
+    "rain": 20
+   },
+   {
+    "high": 39,
+    "low": 26,
+    "rain": 18
+   },
+   {
+    "high": 39,
+    "low": 27,
+    "rain": 74
+   },
+   {
+    "high": 36,
+    "low": 27,
+    "rain": 189
+   },
+   {
+    "high": 35,
+    "low": 27,
+    "rain": 177
+   },
+   {
+    "high": 34,
+    "low": 25,
+    "rain": 89
+   },
+   {
+    "high": 32,
+    "low": 20,
+    "rain": 10
+   },
+   {
+    "high": 27,
+    "low": 14,
+    "rain": 7
+   },
+   {
+    "high": 21,
+    "low": 9,
+    "rain": 7
+   }
+  ]
+ },
+ "karachi": {
+  "station": "Karachi Airport",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 26,
+    "low": 12,
+    "rain": 11
+   },
+   {
+    "high": 29,
+    "low": 15,
+    "rain": 6
+   },
+   {
+    "high": 33,
+    "low": 19,
+    "rain": 3
+   },
+   {
+    "high": 35,
+    "low": 24,
+    "rain": 1
+   },
+   {
+    "high": 36,
+    "low": 27,
+    "rain": 0
+   },
+   {
+    "high": 36,
+    "low": 29,
+    "rain": 15
+   },
+   {
+    "high": 34,
+    "low": 28,
+    "rain": 53
+   },
+   {
+    "high": 33,
+    "low": 27,
+    "rain": 65
+   },
+   {
+    "high": 33,
+    "low": 26,
+    "rain": 24
+   },
+   {
+    "high": 36,
+    "low": 23,
+    "rain": 3
+   },
+   {
+    "high": 33,
+    "low": 18,
+    "rain": 1
+   },
+   {
+    "high": 28,
+    "low": 13,
+    "rain": 6
+   }
+  ]
+ },
+ "peshawar": {
+  "station": "Peshawar",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 5,
+    "rain": 40
+   },
+   {
+    "high": 20,
+    "low": 8,
+    "rain": 70
+   },
+   {
+    "high": 25,
+    "low": 12,
+    "rain": 78
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 68
+   },
+   {
+    "high": 37,
+    "low": 22,
+    "rain": 27
+   },
+   {
+    "high": 40,
+    "low": 26,
+    "rain": 25
+   },
+   {
+    "high": 37,
+    "low": 27,
+    "rain": 69
+   },
+   {
+    "high": 36,
+    "low": 26,
+    "rain": 69
+   },
+   {
+    "high": 35,
+    "low": 23,
+    "rain": 35
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 27
+   },
+   {
+    "high": 25,
+    "low": 10,
+    "rain": 17
+   },
+   {
+    "high": 21,
+    "low": 6,
+    "rain": 17
+   }
+  ]
+ },
+ "charsadda": {
+  "station": "Peshawar",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 5,
+    "rain": 40
+   },
+   {
+    "high": 20,
+    "low": 8,
+    "rain": 70
+   },
+   {
+    "high": 25,
+    "low": 12,
+    "rain": 78
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 68
+   },
+   {
+    "high": 37,
+    "low": 22,
+    "rain": 27
+   },
+   {
+    "high": 40,
+    "low": 26,
+    "rain": 25
+   },
+   {
+    "high": 37,
+    "low": 27,
+    "rain": 69
+   },
+   {
+    "high": 36,
+    "low": 26,
+    "rain": 69
+   },
+   {
+    "high": 35,
+    "low": 23,
+    "rain": 35
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 27
+   },
+   {
+    "high": 25,
+    "low": 10,
+    "rain": 17
+   },
+   {
+    "high": 21,
+    "low": 6,
+    "rain": 17
+   }
+  ]
+ },
+ "multan": {
+  "station": "Multan",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 20,
+    "low": 6,
+    "rain": 8
+   },
+   {
+    "high": 23,
+    "low": 9,
+    "rain": 18
+   },
+   {
+    "high": 29,
+    "low": 15,
+    "rain": 20
+   },
+   {
+    "high": 36,
+    "low": 21,
+    "rain": 14
+   },
+   {
+    "high": 41,
+    "low": 26,
+    "rain": 14
+   },
+   {
+    "high": 42,
+    "low": 29,
+    "rain": 18
+   },
+   {
+    "high": 39,
+    "low": 29,
+    "rain": 49
+   },
+   {
+    "high": 37,
+    "low": 28,
+    "rain": 44
+   },
+   {
+    "high": 36,
+    "low": 26,
+    "rain": 33
+   },
+   {
+    "high": 34,
+    "low": 20,
+    "rain": 8
+   },
+   {
+    "high": 28,
+    "low": 13,
+    "rain": 1
+   },
+   {
+    "high": 23,
+    "low": 7,
+    "rain": 6
+   }
+  ]
+ },
+ "muzaffargarh": {
+  "station": "Multan",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 20,
+    "low": 6,
+    "rain": 8
+   },
+   {
+    "high": 23,
+    "low": 9,
+    "rain": 18
+   },
+   {
+    "high": 29,
+    "low": 15,
+    "rain": 20
+   },
+   {
+    "high": 36,
+    "low": 21,
+    "rain": 14
+   },
+   {
+    "high": 41,
+    "low": 26,
+    "rain": 14
+   },
+   {
+    "high": 42,
+    "low": 29,
+    "rain": 18
+   },
+   {
+    "high": 39,
+    "low": 29,
+    "rain": 49
+   },
+   {
+    "high": 37,
+    "low": 28,
+    "rain": 44
+   },
+   {
+    "high": 36,
+    "low": 26,
+    "rain": 33
+   },
+   {
+    "high": 34,
+    "low": 20,
+    "rain": 8
+   },
+   {
+    "high": 28,
+    "low": 13,
+    "rain": 1
+   },
+   {
+    "high": 23,
+    "low": 7,
+    "rain": 6
+   }
+  ]
+ },
+ "hyderabad": {
+  "station": "Hyderabad",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 24,
+    "low": 11,
+    "rain": 2
+   },
+   {
+    "high": 28,
+    "low": 14,
+    "rain": 5
+   },
+   {
+    "high": 34,
+    "low": 19,
+    "rain": 3
+   },
+   {
+    "high": 39,
+    "low": 23,
+    "rain": 6
+   },
+   {
+    "high": 41,
+    "low": 26,
+    "rain": 3
+   },
+   {
+    "high": 40,
+    "low": 28,
+    "rain": 6
+   },
+   {
+    "high": 37,
+    "low": 27,
+    "rain": 42
+   },
+   {
+    "high": 36,
+    "low": 26,
+    "rain": 67
+   },
+   {
+    "high": 36,
+    "low": 25,
+    "rain": 24
+   },
+   {
+    "high": 37,
+    "low": 23,
+    "rain": 5
+   },
+   {
+    "high": 32,
+    "low": 18,
+    "rain": 1
+   },
+   {
+    "high": 26,
+    "low": 13,
+    "rain": 2
+   }
+  ]
+ },
+ "quetta": {
+  "station": "Quetta Airport",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 12,
+    "low": -2,
+    "rain": 45
+   },
+   {
+    "high": 14,
+    "low": 0,
+    "rain": 48
+   },
+   {
+    "high": 20,
+    "low": 5,
+    "rain": 50
+   },
+   {
+    "high": 26,
+    "low": 10,
+    "rain": 30
+   },
+   {
+    "high": 31,
+    "low": 15,
+    "rain": 8
+   },
+   {
+    "high": 36,
+    "low": 19,
+    "rain": 3
+   },
+   {
+    "high": 37,
+    "low": 22,
+    "rain": 9
+   },
+   {
+    "high": 35,
+    "low": 20,
+    "rain": 5
+   },
+   {
+    "high": 32,
+    "low": 14,
+    "rain": 4
+   },
+   {
+    "high": 26,
+    "low": 7,
+    "rain": 5
+   },
+   {
+    "high": 20,
+    "low": 2,
+    "rain": 10
+   },
+   {
+    "high": 15,
+    "low": -1,
+    "rain": 25
+   }
+  ]
+ },
+ "sargodha": {
+  "station": "Sargodha",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 19,
+    "low": 5,
+    "rain": 19
+   },
+   {
+    "high": 22,
+    "low": 8,
+    "rain": 28
+   },
+   {
+    "high": 28,
+    "low": 14,
+    "rain": 39
+   },
+   {
+    "high": 34,
+    "low": 19,
+    "rain": 37
+   },
+   {
+    "high": 40,
+    "low": 25,
+    "rain": 29
+   },
+   {
+    "high": 41,
+    "low": 27,
+    "rain": 56
+   },
+   {
+    "high": 38,
+    "low": 28,
+    "rain": 132
+   },
+   {
+    "high": 37,
+    "low": 27,
+    "rain": 94
+   },
+   {
+    "high": 36,
+    "low": 25,
+    "rain": 56
+   },
+   {
+    "high": 33,
+    "low": 19,
+    "rain": 12
+   },
+   {
+    "high": 27,
+    "low": 12,
+    "rain": 5
+   },
+   {
+    "high": 22,
+    "low": 6,
+    "rain": 9
+   }
+  ]
+ },
+ "sialkot": {
+  "station": "Sialkot",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 17,
+    "low": 5,
+    "rain": 41
+   },
+   {
+    "high": 21,
+    "low": 8,
+    "rain": 50
+   },
+   {
+    "high": 26,
+    "low": 13,
+    "rain": 52
+   },
+   {
+    "high": 33,
+    "low": 18,
+    "rain": 37
+   },
+   {
+    "high": 38,
+    "low": 23,
+    "rain": 19
+   },
+   {
+    "high": 39,
+    "low": 25,
+    "rain": 68
+   },
+   {
+    "high": 35,
+    "low": 26,
+    "rain": 293
+   },
+   {
+    "high": 33,
+    "low": 25,
+    "rain": 300
+   },
+   {
+    "high": 33,
+    "low": 24,
+    "rain": 103
+   },
+   {
+    "high": 31,
+    "low": 18,
+    "rain": 22
+   },
+   {
+    "high": 26,
+    "low": 11,
+    "rain": 10
+   },
+   {
+    "high": 20,
+    "low": 6,
+    "rain": 14
+   }
+  ]
+ },
+ "jhelum": {
+  "station": "Jhelum",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 19,
+    "low": 5,
+    "rain": 42
+   },
+   {
+    "high": 22,
+    "low": 9,
+    "rain": 59
+   },
+   {
+    "high": 27,
+    "low": 13,
+    "rain": 58
+   },
+   {
+    "high": 34,
+    "low": 18,
+    "rain": 44
+   },
+   {
+    "high": 39,
+    "low": 23,
+    "rain": 27
+   },
+   {
+    "high": 40,
+    "low": 26,
+    "rain": 67
+   },
+   {
+    "high": 36,
+    "low": 26,
+    "rain": 235
+   },
+   {
+    "high": 35,
+    "low": 26,
+    "rain": 235
+   },
+   {
+    "high": 35,
+    "low": 24,
+    "rain": 78
+   },
+   {
+    "high": 33,
+    "low": 18,
+    "rain": 23
+   },
+   {
+    "high": 27,
+    "low": 11,
+    "rain": 10
+   },
+   {
+    "high": 22,
+    "low": 6,
+    "rain": 16
+   }
+  ]
+ },
+ "dera-ismail-khan": {
+  "station": "Dera Ismail Khan",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 20,
+    "low": 5,
+    "rain": 13
+   },
+   {
+    "high": 23,
+    "low": 8,
+    "rain": 24
+   },
+   {
+    "high": 27,
+    "low": 13,
+    "rain": 37
+   },
+   {
+    "high": 34,
+    "low": 19,
+    "rain": 29
+   },
+   {
+    "high": 40,
+    "low": 24,
+    "rain": 9
+   },
+   {
+    "high": 41,
+    "low": 26,
+    "rain": 28
+   },
+   {
+    "high": 39,
+    "low": 27,
+    "rain": 72
+   },
+   {
+    "high": 38,
+    "low": 26,
+    "rain": 72
+   },
+   {
+    "high": 37,
+    "low": 24,
+    "rain": 38
+   },
+   {
+    "high": 34,
+    "low": 18,
+    "rain": 10
+   },
+   {
+    "high": 28,
+    "low": 11,
+    "rain": 3
+   },
+   {
+    "high": 22,
+    "low": 6,
+    "rain": 4
+   }
+  ]
+ },
+ "jacobabad": {
+  "station": "Jacobabad",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 22,
+    "low": 8,
+    "rain": 5
+   },
+   {
+    "high": 26,
+    "low": 12,
+    "rain": 8
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 11
+   },
+   {
+    "high": 39,
+    "low": 23,
+    "rain": 5
+   },
+   {
+    "high": 44,
+    "low": 28,
+    "rain": 4
+   },
+   {
+    "high": 44,
+    "low": 30,
+    "rain": 7
+   },
+   {
+    "high": 40,
+    "low": 30,
+    "rain": 28
+   },
+   {
+    "high": 38,
+    "low": 29,
+    "rain": 35
+   },
+   {
+    "high": 37,
+    "low": 27,
+    "rain": 28
+   },
+   {
+    "high": 35,
+    "low": 21,
+    "rain": 2
+   },
+   {
+    "high": 30,
+    "low": 15,
+    "rain": 2
+   },
+   {
+    "high": 24,
+    "low": 10,
+    "rain": 9
+   }
+  ]
+ },
+ "nawabshah": {
+  "station": "Nawabshah",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 24,
+    "low": 7,
+    "rain": 3
+   },
+   {
+    "high": 28,
+    "low": 9,
+    "rain": 5
+   },
+   {
+    "high": 34,
+    "low": 15,
+    "rain": 3
+   },
+   {
+    "high": 41,
+    "low": 20,
+    "rain": 2
+   },
+   {
+    "high": 45,
+    "low": 25,
+    "rain": 3
+   },
+   {
+    "high": 44,
+    "low": 28,
+    "rain": 9
+   },
+   {
+    "high": 41,
+    "low": 27,
+    "rain": 49
+   },
+   {
+    "high": 39,
+    "low": 26,
+    "rain": 52
+   },
+   {
+    "high": 39,
+    "low": 24,
+    "rain": 33
+   },
+   {
+    "high": 38,
+    "low": 19,
+    "rain": 3
+   },
+   {
+    "high": 32,
+    "low": 13,
+    "rain": 0
+   },
+   {
+    "high": 26,
+    "low": 8,
+    "rain": 3
+   }
+  ]
+ },
+ "khuzdar": {
+  "station": "Khuzdar",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 4,
+    "rain": 19
+   },
+   {
+    "high": 20,
+    "low": 6,
+    "rain": 30
+   },
+   {
+    "high": 25,
+    "low": 11,
+    "rain": 28
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 19
+   },
+   {
+    "high": 36,
+    "low": 22,
+    "rain": 12
+   },
+   {
+    "high": 38,
+    "low": 25,
+    "rain": 16
+   },
+   {
+    "high": 37,
+    "low": 24,
+    "rain": 55
+   },
+   {
+    "high": 36,
+    "low": 23,
+    "rain": 50
+   },
+   {
+    "high": 34,
+    "low": 21,
+    "rain": 12
+   },
+   {
+    "high": 30,
+    "low": 15,
+    "rain": 6
+   },
+   {
+    "high": 25,
+    "low": 9,
+    "rain": 5
+   },
+   {
+    "high": 21,
+    "low": 5,
+    "rain": 14
+   }
+  ]
+ },
+ "zhob": {
+  "station": "Zhob",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 14,
+    "low": -1,
+    "rain": 13
+   },
+   {
+    "high": 16,
+    "low": 2,
+    "rain": 27
+   },
+   {
+    "high": 22,
+    "low": 8,
+    "rain": 35
+   },
+   {
+    "high": 28,
+    "low": 13,
+    "rain": 32
+   },
+   {
+    "high": 33,
+    "low": 19,
+    "rain": 16
+   },
+   {
+    "high": 37,
+    "low": 22,
+    "rain": 23
+   },
+   {
+    "high": 37,
+    "low": 23,
+    "rain": 63
+   },
+   {
+    "high": 36,
+    "low": 22,
+    "rain": 34
+   },
+   {
+    "high": 34,
+    "low": 19,
+    "rain": 12
+   },
+   {
+    "high": 29,
+    "low": 12,
+    "rain": 5
+   },
+   {
+    "high": 23,
+    "low": 6,
+    "rain": 8
+   },
+   {
+    "high": 17,
+    "low": 1,
+    "rain": 8
+   }
+  ]
+ },
+ "panjgur": {
+  "station": "Panjgur",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 18,
+    "low": 4,
+    "rain": 14
+   },
+   {
+    "high": 21,
+    "low": 7,
+    "rain": 13
+   },
+   {
+    "high": 26,
+    "low": 12,
+    "rain": 16
+   },
+   {
+    "high": 33,
+    "low": 17,
+    "rain": 8
+   },
+   {
+    "high": 38,
+    "low": 22,
+    "rain": 4
+   },
+   {
+    "high": 40,
+    "low": 25,
+    "rain": 6
+   },
+   {
+    "high": 40,
+    "low": 25,
+    "rain": 6
+   },
+   {
+    "high": 38,
+    "low": 24,
+    "rain": 6
+   },
+   {
+    "high": 36,
+    "low": 20,
+    "rain": 1
+   },
+   {
+    "high": 31,
+    "low": 15,
+    "rain": 2
+   },
+   {
+    "high": 25,
+    "low": 10,
+    "rain": 3
+   },
+   {
+    "high": 20,
+    "low": 5,
+    "rain": 8
+   }
+  ]
+ },
+ "pasni": {
+  "station": "Pasni",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 25,
+    "low": 13,
+    "rain": 27
+   },
+   {
+    "high": 27,
+    "low": 14,
+    "rain": 12
+   },
+   {
+    "high": 30,
+    "low": 17,
+    "rain": 14
+   },
+   {
+    "high": 34,
+    "low": 21,
+    "rain": 3
+   },
+   {
+    "high": 35,
+    "low": 25,
+    "rain": 1
+   },
+   {
+    "high": 35,
+    "low": 27,
+    "rain": 10
+   },
+   {
+    "high": 34,
+    "low": 27,
+    "rain": 7
+   },
+   {
+    "high": 33,
+    "low": 26,
+    "rain": 5
+   },
+   {
+    "high": 33,
+    "low": 24,
+    "rain": 1
+   },
+   {
+    "high": 34,
+    "low": 21,
+    "rain": 1
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 5
+   },
+   {
+    "high": 27,
+    "low": 14,
+    "rain": 16
+   }
+  ]
+ },
+ "dalbandin": {
+  "station": "Dal Bandin",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 19,
+    "low": 2,
+    "rain": 20
+   },
+   {
+    "high": 22,
+    "low": 5,
+    "rain": 14
+   },
+   {
+    "high": 28,
+    "low": 10,
+    "rain": 20
+   },
+   {
+    "high": 34,
+    "low": 16,
+    "rain": 5
+   },
+   {
+    "high": 40,
+    "low": 21,
+    "rain": 2
+   },
+   {
+    "high": 43,
+    "low": 25,
+    "rain": 4
+   },
+   {
+    "high": 44,
+    "low": 26,
+    "rain": 4
+   },
+   {
+    "high": 42,
+    "low": 24,
+    "rain": 1
+   },
+   {
+    "high": 39,
+    "low": 19,
+    "rain": 0
+   },
+   {
+    "high": 34,
+    "low": 12,
+    "rain": 2
+   },
+   {
+    "high": 27,
+    "low": 7,
+    "rain": 4
+   },
+   {
+    "high": 21,
+    "low": 2,
+    "rain": 9
+   }
+  ]
+ },
+ "parachinar": {
+  "station": "Parachinar",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 10,
+    "low": -6,
+    "rain": 69
+   },
+   {
+    "high": 11,
+    "low": -4,
+    "rain": 129
+   },
+   {
+    "high": 15,
+    "low": 1,
+    "rain": 175
+   },
+   {
+    "high": 21,
+    "low": 7,
+    "rain": 146
+   },
+   {
+    "high": 26,
+    "low": 12,
+    "rain": 107
+   },
+   {
+    "high": 31,
+    "low": 16,
+    "rain": 70
+   },
+   {
+    "high": 31,
+    "low": 17,
+    "rain": 114
+   },
+   {
+    "high": 29,
+    "low": 16,
+    "rain": 135
+   },
+   {
+    "high": 27,
+    "low": 13,
+    "rain": 81
+   },
+   {
+    "high": 22,
+    "low": 8,
+    "rain": 60
+   },
+   {
+    "high": 17,
+    "low": 2,
+    "rain": 37
+   },
+   {
+    "high": 12,
+    "low": -3,
+    "rain": 28
+   }
+  ]
+ },
+ "umerkot": {
+  "station": "Chhor",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 27,
+    "low": 7,
+    "rain": 1
+   },
+   {
+    "high": 30,
+    "low": 10,
+    "rain": 5
+   },
+   {
+    "high": 35,
+    "low": 16,
+    "rain": 2
+   },
+   {
+    "high": 40,
+    "low": 21,
+    "rain": 2
+   },
+   {
+    "high": 42,
+    "low": 25,
+    "rain": 5
+   },
+   {
+    "high": 41,
+    "low": 27,
+    "rain": 19
+   },
+   {
+    "high": 37,
+    "low": 27,
+    "rain": 71
+   },
+   {
+    "high": 35,
+    "low": 26,
+    "rain": 76
+   },
+   {
+    "high": 36,
+    "low": 24,
+    "rain": 59
+   },
+   {
+    "high": 38,
+    "low": 20,
+    "rain": 9
+   },
+   {
+    "high": 34,
+    "low": 13,
+    "rain": 1
+   },
+   {
+    "high": 29,
+    "low": 8,
+    "rain": 1
+   }
+  ]
+ },
+ "chitral": {
+  "station": "Drosh",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 10,
+    "low": 0,
+    "rain": 51
+   },
+   {
+    "high": 11,
+    "low": 1,
+    "rain": 80
+   },
+   {
+    "high": 17,
+    "low": 5,
+    "rain": 106
+   },
+   {
+    "high": 24,
+    "low": 10,
+    "rain": 97
+   },
+   {
+    "high": 30,
+    "low": 15,
+    "rain": 58
+   },
+   {
+    "high": 35,
+    "low": 20,
+    "rain": 21
+   },
+   {
+    "high": 37,
+    "low": 22,
+    "rain": 19
+   },
+   {
+    "high": 36,
+    "low": 21,
+    "rain": 19
+   },
+   {
+    "high": 33,
+    "low": 17,
+    "rain": 20
+   },
+   {
+    "high": 27,
+    "low": 11,
+    "rain": 34
+   },
+   {
+    "high": 19,
+    "low": 6,
+    "rain": 34
+   },
+   {
+    "high": 13,
+    "low": 2,
+    "rain": 24
+   }
+  ]
+ },
+ "sukkur": {
+  "station": "Sukkur",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 25,
+    "low": 8,
+    "rain": 4
+   },
+   {
+    "high": 26,
+    "low": 10,
+    "rain": 7
+   },
+   {
+    "high": 32,
+    "low": 15,
+    "rain": 7
+   },
+   {
+    "high": 39,
+    "low": 21,
+    "rain": 6
+   },
+   {
+    "high": 43,
+    "low": 26,
+    "rain": 15
+   },
+   {
+    "high": 43,
+    "low": 28,
+    "rain": 25
+   },
+   {
+    "high": 41,
+    "low": 28,
+    "rain": 41
+   },
+   {
+    "high": 39,
+    "low": 27,
+    "rain": 40
+   },
+   {
+    "high": 38,
+    "low": 25,
+    "rain": 1
+   },
+   {
+    "high": 36,
+    "low": 20,
+    "rain": 3
+   },
+   {
+    "high": 30,
+    "low": 13,
+    "rain": 11
+   },
+   {
+    "high": 25,
+    "low": 8,
+    "rain": 9
+   }
+  ]
+ },
+ "larkana": {
+  "station": "Larkana",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 25,
+    "low": 9,
+    "rain": 9
+   },
+   {
+    "high": 26,
+    "low": 11,
+    "rain": 7
+   },
+   {
+    "high": 32,
+    "low": 16,
+    "rain": 9
+   },
+   {
+    "high": 39,
+    "low": 21,
+    "rain": 15
+   },
+   {
+    "high": 44,
+    "low": 26,
+    "rain": 3
+   },
+   {
+    "high": 44,
+    "low": 28,
+    "rain": 29
+   },
+   {
+    "high": 41,
+    "low": 28,
+    "rain": 60
+   },
+   {
+    "high": 38,
+    "low": 27,
+    "rain": 55
+   },
+   {
+    "high": 37,
+    "low": 25,
+    "rain": 27
+   },
+   {
+    "high": 35,
+    "low": 21,
+    "rain": 6
+   },
+   {
+    "high": 31,
+    "low": 15,
+    "rain": 1
+   },
+   {
+    "high": 25,
+    "low": 9,
+    "rain": 9
+   }
+  ]
+ },
+ "khairpur": {
+  "station": "Khairpur",
+  "period": "1991–2020",
+  "months": [
+   {
+    "high": 25,
+    "low": 8,
+    "rain": 4
+   },
+   {
+    "high": 26,
+    "low": 10,
+    "rain": 7
+   },
+   {
+    "high": 32,
+    "low": 15,
+    "rain": 7
+   },
+   {
+    "high": 39,
+    "low": 21,
+    "rain": 6
+   },
+   {
+    "high": 43,
+    "low": 26,
+    "rain": 5
+   },
+   {
+    "high": 43,
+    "low": 28,
+    "rain": 5
+   },
+   {
+    "high": 41,
+    "low": 28,
+    "rain": 21
+   },
+   {
+    "high": 39,
+    "low": 27,
+    "rain": 20
+   },
+   {
+    "high": 38,
+    "low": 25,
+    "rain": 1
+   },
+   {
+    "high": 36,
+    "low": 20,
+    "rain": 3
+   },
+   {
+    "high": 30,
+    "low": 13,
+    "rain": 1
+   },
+   {
+    "high": 25,
+    "low": 8,
+    "rain": 9
+   }
+  ]
+ },
+ "gilgit": {
+  "station": "Gilgit",
+  "period": "",
+  "months": [
+   {
+    "high": 10,
+    "low": -3,
+    "rain": 5
+   },
+   {
+    "high": 13,
+    "low": 0,
+    "rain": 7
+   },
+   {
+    "high": 18,
+    "low": 5,
+    "rain": 12
+   },
+   {
+    "high": 24,
+    "low": 9,
+    "rain": 24
+   },
+   {
+    "high": 29,
+    "low": 12,
+    "rain": 25
+   },
+   {
+    "high": 34,
+    "low": 15,
+    "rain": 9
+   },
+   {
+    "high": 36,
+    "low": 18,
+    "rain": 15
+   },
+   {
+    "high": 35,
+    "low": 18,
+    "rain": 15
+   },
+   {
+    "high": 32,
+    "low": 12,
+    "rain": 8
+   },
+   {
+    "high": 26,
+    "low": 6,
+    "rain": 6
+   },
+   {
+    "high": 18,
+    "low": 0,
+    "rain": 2
+   },
+   {
+    "high": 12,
+    "low": -2,
+    "rain": 5
+   }
+  ]
+ },
+ "skardu": {
+  "station": "Skardu",
+  "period": "",
+  "months": [
+   {
+    "high": 3,
+    "low": -8,
+    "rain": 28
+   },
+   {
+    "high": 6,
+    "low": -4,
+    "rain": 26
+   },
+   {
+    "high": 12,
+    "low": 2,
+    "rain": 37
+   },
+   {
+    "high": 19,
+    "low": 7,
+    "rain": 31
+   },
+   {
+    "high": 23,
+    "low": 10,
+    "rain": 25
+   },
+   {
+    "high": 29,
+    "low": 13,
+    "rain": 9
+   },
+   {
+    "high": 32,
+    "low": 16,
+    "rain": 10
+   },
+   {
+    "high": 31,
+    "low": 16,
+    "rain": 12
+   },
+   {
+    "high": 27,
+    "low": 11,
+    "rain": 9
+   },
+   {
+    "high": 20,
+    "low": 4,
+    "rain": 7
+   },
+   {
+    "high": 13,
+    "low": -2,
+    "rain": 6
+   },
+   {
+    "high": 7,
+    "low": -6,
+    "rain": 16
+   }
+  ]
+ },
+ "muzaffarabad": {
+  "station": "Muzaffarabad",
+  "period": "1961–2009",
+  "months": [
+   {
+    "high": 16,
+    "low": 3,
+    "rain": 101
+   },
+   {
+    "high": 18,
+    "low": 5,
+    "rain": 137
+   },
+   {
+    "high": 23,
+    "low": 10,
+    "rain": 157
+   },
+   {
+    "high": 28,
+    "low": 14,
+    "rain": 109
+   },
+   {
+    "high": 34,
+    "low": 18,
+    "rain": 79
+   },
+   {
+    "high": 37,
+    "low": 22,
+    "rain": 114
+   },
+   {
+    "high": 35,
+    "low": 23,
+    "rain": 329
+   },
+   {
+    "high": 34,
+    "low": 23,
+    "rain": 230
+   },
+   {
+    "high": 33,
+    "low": 19,
+    "rain": 113
+   },
+   {
+    "high": 30,
+    "low": 14,
+    "rain": 46
+   },
+   {
+    "high": 24,
+    "low": 8,
+    "rain": 37
+   },
+   {
+    "high": 18,
+    "low": 4,
+    "rain": 69
+   }
+  ]
+ }
+}
