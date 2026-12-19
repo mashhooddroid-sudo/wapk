@@ -27,3 +27,8 @@
   .info-content { padding: 34px 16px 52px; }
   .info-content h1 { font-size: 30px; }
 }
+
+/* /weather: every city, by province. */
+.info-content ul.city-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 18px; padding: 0; list-style: none; }
+.info-content ul.city-index li { margin: 0; }
+.city-index a { display: block; padding: 8px 0; }

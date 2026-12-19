@@ -128,7 +128,7 @@
     // thin light line. Added first, so the forecast colours and satellite pictures go underneath them.
     async function addBorders(map) {
       try {
-        const response = await fetch("borders.json?v=20261028-1");
+        const response = await fetch("/borders.json?v=20261028-1");
         if (!response.ok) return;
         const data = await response.json();
         const lines = (list) => ({

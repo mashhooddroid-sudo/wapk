@@ -1887,7 +1887,7 @@
 
   // ── Borders (Natural Earth, Pakistan's point of view; see borders.json) ──
 
-  const BORDER_FILE = "borders.json?v=20261028-1";
+  const BORDER_FILE = "/borders.json?v=20261028-1";
   const PROVINCES_FROM_ZOOM = 5;
 
   async function loadBorders() {
@@ -2238,7 +2238,7 @@
   // by inverse-distance weighting, then brought back to the ground's height at every point, so hills come out
   // cooler than the valleys around them. Shown only over the stations' area, fading where they are very sparse.
   const STATION_TEMP_AREA = { south: 23, north: 37.5, west: 60.5, east: 79.5 };
-  const ELEVATION_GRID = { file: "elevation.bin?v=1", south: 23, north: 37.5, west: 60.5, east: 79.5, step: 0.1 };
+  const ELEVATION_GRID = { file: "/elevation.bin?v=1", south: 23, north: 37.5, west: 60.5, east: 79.5, step: 0.1 };
   const LAPSE_PER_M = 0.0065;
   const STATION_TEMP_MAX_MINUTES = 60;
 
@@ -2262,7 +2262,7 @@
     if (state.stationArea !== undefined) return state.stationArea;
     state.stationArea = null;
     try {
-      const response = await fetch("station-area.json?v=1");
+      const response = await fetch("/station-area.json?v=1");
       if (response.ok) state.stationArea = await response.json();
     } catch { /* Without the outline the layer is not clipped. */ }
     return state.stationArea;

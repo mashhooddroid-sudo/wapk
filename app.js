@@ -233,6 +233,20 @@
     state.metar = null; state.metarStatus = 'loading'; renderMetar();
     text('currentSource', ''); byId('currentSource').classList.remove('is-live');
   }
+  // A city page (/weather/lahore) opens on its city. Choosing a place more than 10 km away moves the address
+  // back to the home page, so the address never names a city the page isn't showing.
+  const pageCity = normalizeCity(window.WEATHERPK_CITY);
+  function leaveCityPage(place) {
+    if (!pageCity || !/^\/weather\//.test(window.location.pathname)) return;
+    if (distanceKm(place, pageCity) <= 10) return;
+    history.replaceState(history.state, '', `/${window.location.search}${window.location.hash}`);
+  }
+  function distanceKm(a, b) {
+    const rad = Math.PI / 180, dLat = (b.latitude - a.latitude) * rad, dLon = (b.longitude - a.longitude) * rad;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(h));
+  }
+
   async function loadWeather(city = state.place) {
     const selected = normalizeCity(city);
     if (!selected) return;
@@ -240,6 +254,7 @@
     const requestId = ++state.forecastId;
     const controller = new AbortController(); state.forecastController = controller;
     state.place = selected;
+    leaveCityPage(selected);
     document.dispatchEvent(new CustomEvent('atmos:place', { detail: { ...selected } }));
     clearForecast(); setLoading(true); setBanner(''); renderSaved();
     text('placeName', selected.name); text('placeRegion', region(selected) || 'Your coordinates');
@@ -1301,7 +1316,9 @@
   const linked = new URLSearchParams(window.location.search);
   const linkedLat = Number(linked.get('lat'));
   const linkedLon = Number(linked.get('lon'));
-  if (linked.has('lat') && linked.has('lon') && Math.abs(linkedLat) <= 90 && Math.abs(linkedLon) <= 180) {
+  if (pageCity) {
+    loadWeather(pageCity);
+  } else if (linked.has('lat') && linked.has('lon') && Math.abs(linkedLat) <= 90 && Math.abs(linkedLon) <= 180) {
     const fallback = { name: linked.get('name') || 'Your location', latitude: linkedLat, longitude: linkedLon };
     state.place = normalizeCity(fallback);
     loadWeather();

@@ -20,6 +20,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
+  <!--city-head-->
   <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
@@ -27,8 +28,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@200..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261218-3">
-  <link rel="stylesheet" href="radar.css?v=20261218-8">
+  <link rel="stylesheet" href="/styles.css?v=20261219-1">
+  <link rel="stylesheet" href="/radar.css?v=20261218-8">
 </head>
 <body>
   <div class="sky" aria-hidden="true"><canvas id="sky"></canvas></div>
@@ -102,6 +103,7 @@
             <article class="stat sun-stat"><h3 class="radar-sr-only">Sunrise and sunset</h3><svg class="sun-arc" viewBox="0 0 240 74" aria-hidden="true"><path d="M20 66Q120-48 220 66" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 66H236" stroke="currentColor" stroke-opacity=".4"/><circle id="sunProgress" cx="120" cy="9" r="7"/></svg><div class="sun-times"><p>Sunrise <strong id="sunriseValue">—</strong></p><p>Sunset <strong id="sunsetValue">—</strong></p></div><p id="daylightValue" class="metric-note">Daylight duration</p></article>
           </div>
         </section>
+        <aside class="ad-slot" data-slot="home-middle" aria-label="Advertisement" hidden></aside>
 
         <section id="pakistanSection" class="pakistan is-loading" aria-labelledby="pakistanHeading">
           <div class="pakistan-copy">
@@ -118,6 +120,8 @@
           <div class="section-head"><div><h2 id="metarHeading">Airport report</h2><p>The latest METAR from the nearest airport.</p></div><span id="metarCategory" class="flight-category" hidden></span></div>
           <div id="metarBody" class="metar-body" aria-live="polite"><p class="empty-state">Finding the nearest airport report…</p></div>
         </section>
+        <!--city-climate-->
+        <aside class="ad-slot" data-slot="home-bottom" aria-label="Advertisement" hidden></aside>
         <p class="updated"><span id="lastUpdated">Updating…</span><button id="refreshButton" type="button">Refresh</button></p>
       </div>
     </main>
@@ -130,6 +134,7 @@
         </div>
       </div>
       <div id="outlookBody" class="outlook-body" aria-live="polite"><p class="empty-state">Loading the outlook…</p></div>
+      <aside class="ad-slot" data-slot="outlook" aria-label="Advertisement" hidden></aside>
     </section>
     <section id="healthView" class="main-content health-view" role="main" aria-labelledby="healthHeading" aria-busy="false" hidden>
       <div class="page-heading">
@@ -158,6 +163,7 @@
           <div id="healthAlerts" class="health-alerts" aria-live="polite"><p class="empty-state">Checking for alerts…</p></div>
         </aside>
       </div>
+      <aside class="ad-slot" data-slot="health" aria-label="Advertisement" hidden></aside>
       <p class="updated">Health guidance is general information, not medical advice.</p>
     </section>
     <section id="mapsView" class="main-content radar-view" role="main" aria-labelledby="mapsHeading" hidden>
@@ -171,7 +177,7 @@
         <div id="radarMap" class="radar-map" role="region" aria-label="Weather map. Use arrow keys to pan and plus or minus to zoom." tabindex="0"></div>
 
         <div class="map-corner map-corner-left">
-          <a id="mapBrand" class="map-brand" href="#overview" title="WeatherPK · back to the weather"><img src="logo.png" alt="" width="43" height="32"><span class="map-brand-text">Weather<b>PK</b></span></a>
+          <a id="mapBrand" class="map-brand" href="#overview" title="WeatherPK · back to the weather"><img src="/logo.png" alt="" width="43" height="32"><span class="map-brand-text">Weather<b>PK</b></span></a>
           <button id="mapPanelButton" class="map-chip map-chip-icon" type="button" aria-expanded="false" aria-controls="mapPanel" title="Map settings"><span data-icon="sliders"></span><span class="radar-sr-only">Settings</span></button>
           <button id="radarFullscreenButton" class="map-chip map-chip-icon" type="button" aria-label="Enter fullscreen map"><span data-icon="fullscreen"></span><span id="radarFullscreenLabel" class="radar-sr-only">Fullscreen</span></button>
           <button id="stationListButton" class="map-chip map-stations-button" type="button" aria-expanded="false" aria-controls="stationPanel" title="Weather stations list"><span data-icon="thermometer"></span><span class="map-stations-label">Stations</span></button>
@@ -320,6 +326,7 @@
         <p>Forecasts, radar, lightning and air quality for Pakistan, in one place.</p>
       </div>
       <nav aria-label="Weather"><h2>Weather</h2><a href="/#overview">Forecast</a><a href="/#mapsView">Weather map</a><a href="/#outlookView">7-day outlook</a><a href="/#healthView">Health</a></nav>
+      <nav aria-label="Cities"><h2>Cities</h2><a href="/weather/karachi">Karachi</a><a href="/weather/lahore">Lahore</a><a href="/weather/islamabad">Islamabad</a><a href="/weather/peshawar">Peshawar</a><a href="/weather/quetta">Quetta</a><a href="/weather">All cities</a></nav>
       <nav aria-label="Company"><h2>WeatherPK</h2><a href="/about">About</a><a href="/about#data-sources">Data licences</a><a href="mailto:info@weatherpk.com">Contact</a></nav>
       <nav aria-label="Legal"><h2>Legal</h2><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a></nav>
     </div>
@@ -337,19 +344,20 @@
     </div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="icons.js?v=20261218-1"></script>
-  <script src="weather-logic.js?v=20261113-1"></script>
-  <script src="app.js?v=20261218-4"></script>
-  <script src="forecast.js?v=20261218-1"></script>
-  <script src="globe.js?v=20261218-2"></script>
-  <script src="radar.js?v=20261218-9"></script>
-  <script src="imdradar.js?v=20261107-67"></script>
-  <script src="pointforecast.js?v=20261218-1"></script>
-  <script src="health.js?v=20261218-1"></script>
-  <script src="outlook.js?v=20261218-2"></script>
-  <script src="views.js?v=20261218-1"></script>
-  <script src="sky.js?v=20261218-1"></script>
-  <script src="terrain.js?v=20261218-2"></script>
-  <script src="home.js?v=20261218-1"></script>
+  <script src="/icons.js?v=20261218-1"></script>
+  <script src="/weather-logic.js?v=20261113-1"></script>
+  <script src="/app.js?v=20261219-1"></script>
+  <script src="/forecast.js?v=20261218-1"></script>
+  <script src="/globe.js?v=20261219-1"></script>
+  <script src="/radar.js?v=20261219-1"></script>
+  <script src="/imdradar.js?v=20261107-67"></script>
+  <script src="/pointforecast.js?v=20261218-1"></script>
+  <script src="/health.js?v=20261218-1"></script>
+  <script src="/outlook.js?v=20261218-2"></script>
+  <script src="/views.js?v=20261218-1"></script>
+  <script src="/sky.js?v=20261218-1"></script>
+  <script src="/terrain.js?v=20261219-1"></script>
+  <script src="/home.js?v=20261218-1"></script>
+  <script src="/ads.js?v=20261219-1"></script>
 </body>
 </html>

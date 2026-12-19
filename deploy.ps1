@@ -18,7 +18,7 @@ $files = @(
   'index.html', 'about.html', 'privacy.html', 'terms.html', '404.html',
   'styles.css', 'radar.css', 'pages.css',
   'app.js', 'home.js', 'sky.js', 'terrain.js', 'terrain.json', 'terrain.webp', 'icons.js', 'forecast.js', 'globe.js', 'radar.js', 'views.js', 'weather-logic.js',
-  'health.js', 'outlook.js', 'pointforecast.js', 'imdradar.js', 'borders.json',
+  'health.js', 'outlook.js', 'ads.js', 'pointforecast.js', 'imdradar.js', 'borders.json',
   'logo.png', 'elevation.bin', 'station-area.json', 'wapk-logo.png', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'og-image.png',
   'site.webmanifest', 'robots.txt', 'sitemap.xml', '_headers'
 )
@@ -27,6 +27,9 @@ $dist = Join-Path $env:TEMP 'weatherpk-dist'
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory $dist | Out-Null
 foreach ($file in $files) { Copy-Item (Join-Path $PSScriptRoot $file) $dist -ErrorAction Stop }
+# City pages (/weather/lahore …), the city list and the full sitemap are written from pipeline/cities.json.
+& node (Join-Path $PSScriptRoot 'pipeline\city-pages.mjs') $dist
+if ($LASTEXITCODE -ne 0) { throw 'Could not write the city pages.' }
 Write-Host "$($files.Count) files ready in $dist"
 if ($BuildOnly) { exit 0 }
 

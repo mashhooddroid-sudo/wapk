@@ -205,7 +205,7 @@
     let pictured = 0;
     const land = texture(0), photo = new Image();
     photo.onload = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, land); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo); pictured = 1; request(); };
-    photo.src = 'terrain.webp?v=1';
+    photo.src = '/terrain.webp?v=1';
     const mask = picture(1536, 1281, (pen) => { pen.fillStyle = '#000'; pen.fillRect(0, 0, 1536, 1281); pen.scale(1536 / MAP_W, 1281 / MAP_H); pen.fillStyle = '#fff'; pen.fill(path); });
     texture(1, mask);
     const FX = 84, FY = 70, field = texture(2);
@@ -330,7 +330,7 @@
       catch (error) { if (!retry) throw error; await new Promise((done) => setTimeout(done, 800)); return get(url, false); }
     };
     try {
-      const [weather, shape] = await Promise.all([get(DATA_URL), get('terrain.json?v=1')]);
+      const [weather, shape] = await Promise.all([get(DATA_URL), get('/terrain.json?v=1')]);
       state.places = (weather.places || []).filter((place) => place.days?.length >= 7);
       state.place = state.places.find((place) => place.name === 'Islamabad') || state.places[0];
       if (!state.place) throw new Error('No places in the outlook');

@@ -696,7 +696,7 @@ summary.disease-row:hover .disease-name { color: var(--accent); }
 
 /* Site footer: copyright, legal links and the "not an official warning service" notice, on every page. */
 .site-footer { position: relative; z-index: 2; padding: 48px var(--gutter) 40px; border-top: 1px solid var(--line); background: var(--bg); color: var(--muted); }
-.site-footer-top { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: 28px; padding-bottom: 30px; }
+.site-footer-top { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 28px; padding-bottom: 30px; }
 .site-footer-brand { font-size: 22px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); }
 .site-footer-brand b { font-weight: inherit; }
 .site-footer-about p { margin-top: 8px; max-width: 30ch; }
@@ -714,3 +714,25 @@ summary.disease-row:hover .disease-name { color: var(--accent); }
   .site-footer nav a { padding: 10px 0; }
   .view-maps .site-footer { display: none; }
 }
+
+/* City pages (/weather/<city>): the climate section, written into the page when the site is published. */
+.climate-story { max-width: 780px; font-size: 19px; line-height: 1.55; }
+.climate-table-wrap { max-width: 780px; margin-top: 30px; overflow-x: auto; }
+.climate-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.climate-table caption { padding-bottom: 8px; color: var(--muted); font-size: 15px; text-align: left; }
+.climate-table th, .climate-table td { padding: 11px 0 11px 16px; border-bottom: 1px solid var(--line); text-align: right; }
+.climate-table th:first-child { padding-left: 0; font-weight: 450; text-align: left; }
+.climate-table thead th { color: var(--muted); font-size: 15px; font-weight: 500; }
+.climate-table td:nth-child(3) { color: var(--muted); }
+.climate-note { max-width: 780px; margin-top: 14px; color: var(--muted); font-size: 15px; }
+.climate-nearby { margin-top: 40px; }
+.climate-nearby h3 { margin-bottom: 12px; color: var(--muted); font-size: 17px; font-weight: 500; }
+.climate-nearby div { display: flex; flex-wrap: wrap; gap: 8px; }
+.climate-nearby a { padding: 9px 15px; border: 1px solid var(--line); border-radius: 999px; }
+.climate-nearby a:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Ads (ads.js). Each place stays hidden until it has an ad unit; a place Google leaves empty collapses. */
+.ad-slot { margin: 72px var(--gutter) 0; }
+.main-content .ad-slot { margin: 40px 0 0; }
+.ad-slot::before { content: "Advertisement"; display: block; margin-bottom: 8px; color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.ad-slot:has(ins[data-ad-status="unfilled"]) { display: none; }
