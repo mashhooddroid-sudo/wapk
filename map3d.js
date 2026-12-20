@@ -169,7 +169,7 @@
       'precision highp float;varying vec3 n;varying float y;uniform vec3 L;void main(){float d=max(0.,dot(normalize(n),L));float s=sin(y*420.)*.025;vec3 c=mix(vec3(.3,.21,.15),vec3(.6,.47,.34),smoothstep(-.06,.02,y)+s);gl_FragColor=vec4(c*(.5+d*.7),1.);}'],
     shade: ['attribute vec3 a;uniform mat4 m;varying vec2 u;void main(){u=vec2(a.x/1.2+.5,a.z+.5);gl_Position=m*vec4(a,1.);}',
       'precision highp float;varying vec2 u;uniform sampler2D sh;void main(){gl_FragColor=vec4(.04,.07,.1,texture2D(sh,(u-.5)/1.5+.5).a*.42);}'],
-    cloud: ['attribute vec3 a;attribute vec3 b;attribute float o;uniform mat4 m;uniform vec3 rt,up,eye;uniform float t,vs,fl;varying vec2 q;varying float al,sd;void main(){q=b.xy;sd=b.y;vec3 c=vec3(a.x,a.y*vs,a.z);c.x+=sin(t*.11+a.z*9.)*.012;c.z+=cos(t*.09+a.x*7.)*.007;float e=distance(eye,c);al=o*smoothstep(b.z*.6,b.z*2.4,e);gl_Position=m*vec4(c+(rt*b.x+up*b.y*.62*fl)*b.z,1.);}',
+    cloud: ['attribute vec3 a;attribute vec3 b;attribute float o;uniform mat4 m;uniform vec3 rt,up,eye;uniform float t,vs,fl;varying vec2 q;varying float al,sd;void main(){q=b.xy;sd=b.y;vec3 c=vec3(a.x,a.y*vs,a.z);c.x+=sin(t*.11+a.z*9.)*.012;c.z+=cos(t*.09+a.x*7.)*.007;float e=distance(eye,c);al=o*smoothstep(b.z*1.2,b.z*5.,e);gl_Position=m*vec4(c+(rt*b.x+up*b.y*.62*fl)*b.z,1.);}',
       'precision highp float;varying vec2 q;varying float al,sd;uniform sampler2D pf;uniform float sh;void main(){float a=texture2D(pf,q*.5+.5).a*al;if(a<.004)discard;gl_FragColor=vec4(mix(vec3(sh,sh+.04,sh+.09),vec3(1.),smoothstep(-.75,.35,sd)),a*.62);}'],
     fall: ['attribute vec4 a;attribute vec4 b;uniform mat4 m;uniform float t,vs;varying float al;varying float sn;void main(){float sp=b.z>.5?.16:1.1;float f=fract(a.w+t*sp);float y=mix(a.y,b.x,f)+b.w*(b.z>.5?.003:.014);float x=a.x+(b.z>.5?sin(t*2.+a.w*30.)*.002:0.);sn=b.z;al=b.y*smoothstep(0.,.1,f);gl_Position=m*vec4(x,y*vs,a.z,1.);gl_PointSize=b.z>.5?2.5:1.;}',
       'precision highp float;varying float al;varying float sn;void main(){gl_FragColor=sn>.5?vec4(.95,.97,1.,al*.9):vec4(.2,.48,.78,al*.9);}'],
@@ -418,6 +418,8 @@
 
   // ── Camera ────────────────────────────────────────────────────────────────────
   const HOME = { x: 0.02, z: 0.02, dist: 2.15, yaw: -0.2, pitch: 0.84 };
+  // Low enough to look at the model from the side and see the cloud layers stacked over the land.
+  const PITCH_MIN = 0.03;
   const view = { ...HOME, to: { ...HOME } };
   let matrix = new Float32Array(16), eye = [0, 0, 0], right = [1, 0, 0], upward = [0, 1, 0];
   // The relief flattens as you zoom in, so valleys look like valleys rather than spikes.
@@ -470,8 +472,8 @@
     return null;
   }
 
-  // Mouse: drag to move, right-drag (or Shift-drag) to turn and tilt, wheel to zoom. Touch: one finger moves,
-  // two fingers zoom and turn.
+  // Mouse: drag to turn and tilt (as on the home page), right-drag (or Shift-drag) to move, wheel to zoom.
+  // Touch: one finger turns and tilts, two fingers move, pinch and twist.
   const pointers = new Map();
   let gesture = null, downAt = null;
   const panBy = (dx, dy) => {
@@ -491,7 +493,7 @@
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     downAt = { x: event.clientX, y: event.clientY, time: performance.now() };
-    gesture = { turn: event.button === 2 || event.shiftKey || event.ctrlKey };
+    gesture = { move: event.button === 2 || event.shiftKey || event.ctrlKey };
   });
   canvas.addEventListener('pointermove', (event) => {
     const last = pointers.get(event.pointerId);
@@ -502,10 +504,12 @@
       const before = Math.hypot(last.x - other.x, last.y - other.y), after = Math.hypot(event.clientX - other.x, event.clientY - other.y);
       if (before > 10 && after > 10) zoomBy(before / after);
       view.to.yaw -= Math.atan2(event.clientY - other.y, event.clientX - other.x) - Math.atan2(last.y - other.y, last.x - other.x);
-    } else if (gesture?.turn) {
+      panBy(dx / 2, dy / 2);
+    } else if (gesture?.move) panBy(dx, dy);
+    else {
       view.to.yaw -= dx * 0.006;
-      view.to.pitch = clamp(view.to.pitch + dy * 0.005, 0.25, 1.45);
-    } else panBy(dx, dy);
+      view.to.pitch = clamp(view.to.pitch + dy * 0.005, PITCH_MIN, 1.45);
+    }
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   });
   const release = (event) => {
@@ -587,9 +591,9 @@
             const cover = valueAt(pair, jLat, jLon);
             if (!(cover > 8 + random(seed + 0.25) * 35)) continue;
             const y = deck.base(heightAt(x, z) / METRE) * METRE;
-            const parts = name === 'high' ? 2 : 3;
+            const parts = name === 'high' ? 2 : 4;
             for (let part = 0; part < parts; part += 1) {
-              list.push([x + (random(seed + part * 31) - 0.5) * deck.spacing * 0.03, y + (random(seed + part * 57) - 0.5) * 0.008, z + (random(seed + part * 77) - 0.5) * deck.spacing * 0.03,
+              list.push([x + (random(seed + part * 31) - 0.5) * deck.spacing * 0.03, y + (random(seed + part * 57) - 0.3) * (name === 'high' ? 0.004 : 0.014), z + (random(seed + part * 77) - 0.5) * deck.spacing * 0.03,
                 deck.size * (0.55 + 0.45 * cover / 100) * (0.75 + random(seed + part * 13) * 0.5), deck.alpha * clamp(0.35 + cover / 120, 0, 1)]);
             }
           }
@@ -921,8 +925,24 @@
       return { element, ...mark };
     });
   }
+  // Names for the cloud layers, at their heights beside the model, when it is seen from low down.
+  const DECK_HEIGHT = { low: 2000, mid: 5500, high: 9800 };
+  const deckNodes = DECK_ORDER.map((name) => {
+    const element = document.createElement('div');
+    element.className = 'm3-deck-label';
+    element.innerHTML = `<b>${DECKS[name].label} cloud</b><span>${DECKS[name].about.replace('about ', '')}</span>`;
+    labels.append(element);
+    return { name, element };
+  });
   function placeLabels(vs) {
     const width = canvas.clientWidth, height = canvas.clientHeight, taken = [];
+    const side = state.layer === 'clouds' && view.pitch < 0.42 && view.dist > 0.9;
+    const reach = Math.min(0.62, view.dist * 0.32), ax = view.x - right[0] * reach, az = view.z - right[2] * reach;
+    for (const { name, element } of deckNodes) {
+      const p = project(ax, DECK_HEIGHT[name] * METRE * vs, az);
+      element.hidden = !side || !state.decks[name] || p.w <= 0;
+      if (!element.hidden) element.style.transform = `translate(${((p.x * 0.5 + 0.5) * width).toFixed(1)}px,${((0.5 - p.y * 0.5) * height).toFixed(1)}px) translate(-100%,-50%)`;
+    }
     const limit = view.dist > 1.6 ? 9 : view.dist > 0.9 ? 16 : 60;
     let shown = 0;
     for (const pin of pinNodes) {
@@ -1026,6 +1046,10 @@
   document.querySelectorAll('[data-deck]').forEach((box) => box.addEventListener('change', () => { state.decks[box.dataset.deck] = box.checked; }));
   byId('m3Relief').addEventListener('change', (event) => { state.relief = Number(event.target.value); });
   byId('m3Reset').addEventListener('click', () => { Object.assign(view.to, HOME); card.hidden = true; });
+  byId('m3Side').addEventListener('click', () => {
+    Object.assign(view.to, { pitch: 0.1, dist: Math.max(view.to.dist, 1.7) });
+    if (state.layer !== 'clouds') { state.layer = 'clouds'; syncRail(); update(); }
+  });
   byId('m3Settings').addEventListener('click', (event) => {
     const open = byId('m3Panel').classList.toggle('is-open');
     event.currentTarget.setAttribute('aria-expanded', String(open));

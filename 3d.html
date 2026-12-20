@@ -13,11 +13,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/map3d.css?v=20261220-2">
+  <link rel="stylesheet" href="/map3d.css?v=20261220-3">
 </head>
 <body>
   <div class="m3-sky" aria-hidden="true"></div>
-  <canvas id="m3Canvas" class="m3-canvas" aria-label="3D weather map of Pakistan. Drag to move, scroll to zoom, right-drag to turn."></canvas>
+  <canvas id="m3Canvas" class="m3-canvas" aria-label="3D weather map of Pakistan. Drag to turn and tilt, right-drag to move, scroll to zoom."></canvas>
   <div id="m3Labels" class="m3-labels"></div>
   <aside id="m3Card" class="m3-card m3-glass" hidden></aside>
 
@@ -47,6 +47,7 @@
         <option value="1.6">Higher</option>
       </select>
     </label>
+    <button id="m3Side" class="m3-button" type="button">Side view (cloud layers)</button>
     <button id="m3Reset" class="m3-button" type="button">Pakistan view</button>
   </section>
 
@@ -66,8 +67,8 @@
   </section>
 
   <p id="m3Status" class="m3-status" role="status"></p>
-  <p class="m3-help">Drag to move · Scroll or pinch to zoom · Right-drag or two fingers to turn · Tap for details</p>
+  <p class="m3-help">Drag to turn and tilt · Right-drag or two fingers to move · Scroll or pinch to zoom · Tap for details</p>
 
-  <script src="/map3d.js?v=20261220-2"></script>
+  <script src="/map3d.js?v=20261220-3"></script>
 </body>
 </html>

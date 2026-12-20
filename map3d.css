@@ -21,6 +21,11 @@ button, input, select { font: inherit; color: inherit; }
 .m3-pin::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #101d27; box-shadow: 0 0 0 2px #fff; }
 .m3-pin[hidden] { display: none; }
 .m3-hl { position: absolute; left: 0; top: 0; }
+.m3-deck-label { position: absolute; left: 0; top: 0; padding-right: 14px; text-align: right; line-height: 1.15; color: #fff; text-shadow: 0 0 3px #0b151d, 0 0 6px #0b151d; white-space: nowrap; pointer-events: none; }
+.m3-deck-label::after { content: ''; position: absolute; right: 0; top: 50%; width: 10px; border-top: 1.5px solid rgba(255, 255, 255, .8); }
+.m3-deck-label b { display: block; font-size: 14px; }
+.m3-deck-label span { font-size: 12px; opacity: .85; }
+.m3-deck-label[hidden] { display: none; }
 .m3-hl[hidden] { display: none; }
 .m3-card { position: fixed; left: 14px; top: 76px; z-index: 3; width: 250px; padding: 12px 14px; font-size: 14px; }
 .m3-card h2 { margin: 0 24px 2px 0; font-size: 16px; }
