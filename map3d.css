@@ -1,0 +1,110 @@
+/* The 3D weather map (/3d): a full-screen map with glass panels over it. */
+:root {
+  --ink: #eef3f7;
+  --muted: #a7b5c1;
+  --accent: #74bdf3;
+  --glass: rgba(9, 18, 30, .78);
+  --edge: rgba(150, 180, 210, .22);
+  --radius: 14px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #050d1a; color: var(--ink); font: 15px/1.4 'Hanken Grotesk', system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+.m3-map { position: fixed; inset: 0; }
+.m3-wind { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+.m3-glass { background: var(--glass); border: 1px solid var(--edge); border-radius: var(--radius); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+
+.m3-top { position: fixed; top: 14px; left: 14px; z-index: 3; display: flex; align-items: center; gap: 16px; padding: 8px 16px 8px 12px; }
+.m3-brand { display: flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; font-weight: 750; font-size: 19px; letter-spacing: -.5px; }
+.m3-brand img { height: 26px; width: auto; }
+.m3-brand b { font-weight: inherit; color: var(--accent); }
+.m3-heading { display: flex; align-items: center; gap: 8px; padding-left: 16px; border-left: 1px solid var(--edge); }
+.m3-heading h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.m3-beta { padding: 1px 7px; border-radius: 999px; background: rgba(116, 189, 243, .18); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+
+.m3-rail { position: fixed; top: 14px; right: 14px; z-index: 3; display: grid; gap: 2px; padding: 6px; width: 172px; }
+.m3-layer { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 11px; border: 0; border-radius: 10px; background: none; cursor: pointer; text-align: left; font-weight: 550; }
+.m3-layer svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.m3-layer:hover { background: rgba(255, 255, 255, .07); }
+.m3-layer[aria-pressed="true"] { background: var(--accent); color: #04121f; }
+.m3-layer[aria-pressed="true"] svg { opacity: 1; }
+
+.m3-panel { position: fixed; right: 14px; z-index: 3; display: grid; gap: 10px; width: 172px; padding: 12px 14px; }
+.m3-check { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; }
+.m3-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.m3-decks { display: grid; gap: 6px; margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--edge); }
+.m3-decks legend { float: left; width: 100%; margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.m3-select { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--edge); color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.m3-select select { padding: 6px 8px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .06); color: var(--ink); font-size: 14px; letter-spacing: 0; text-transform: none; }
+.m3-select option { background: #0b1726; }
+.m3-button { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 9px; background: rgba(255, 255, 255, .06); cursor: pointer; font-size: 14px; font-weight: 600; }
+.m3-button:hover { border-color: var(--accent); color: var(--accent); }
+
+.m3-legend { position: fixed; left: 14px; bottom: 112px; z-index: 3; width: min(360px, calc(100vw - 28px)); padding: 10px 14px 12px; }
+.m3-legend:empty { display: none; }
+.m3-legend-title { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: 13px; font-weight: 650; }
+.m3-legend-title span { color: var(--muted); font-weight: 500; }
+.m3-legend-bar { height: 9px; border-radius: 999px; }
+.m3-legend-ticks { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.m3-legend-note { margin: 0; color: var(--muted); font-size: 13px; }
+.m3-legend-decks { display: grid; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.m3-legend-decks li { display: flex; justify-content: space-between; gap: 10px; }
+.m3-legend-decks span { color: var(--muted); }
+
+.m3-time { position: fixed; left: 14px; right: 200px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 14px; padding: 12px 18px 12px 12px; }
+.m3-play { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--accent); color: #04121f; cursor: pointer; }
+.m3-play svg { width: 22px; height: 22px; fill: currentColor; }
+.m3-time-main { flex: 1; min-width: 0; }
+.m3-when { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+.m3-when span { color: var(--muted); font-weight: 500; }
+.m3-slider-wrap { position: relative; padding-bottom: 16px; }
+.m3-slider { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.m3-days { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; color: var(--muted); font-size: 11px; }
+.m3-days span { position: absolute; top: 0; padding-left: 4px; border-left: 1px solid var(--edge); white-space: nowrap; }
+
+.m3-status { position: fixed; left: 50%; top: 18px; z-index: 4; max-width: min(520px, calc(100vw - 40px)); margin: 0; padding: 9px 16px; transform: translateX(-50%); border-radius: 999px; background: rgba(5, 13, 26, .86); border: 1px solid var(--edge); font-size: 14px; text-align: center; }
+.m3-status:empty { display: none; }
+
+.m3-hl { display: grid; place-items: center; font-weight: 800; line-height: 1; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); pointer-events: none; }
+.m3-hl b { font-size: 22px; }
+.m3-hl span { font-size: 11px; font-weight: 650; }
+.m3-hl.is-high b { color: #8fd0ff; }
+.m3-hl.is-low b { color: #ff9a8a; }
+
+.maplibregl-popup-content { padding: 12px 14px; border-radius: 12px; background: rgba(9, 18, 30, .94); color: var(--ink); box-shadow: 0 8px 30px rgba(0, 0, 0, .45); font: 14px/1.45 'Hanken Grotesk', sans-serif; }
+.maplibregl-popup-tip { border-top-color: rgba(9, 18, 30, .94) !important; border-bottom-color: rgba(9, 18, 30, .94) !important; }
+.maplibregl-popup-close-button { color: var(--muted); font-size: 18px; padding: 2px 7px; }
+.m3-pop h2 { margin: 0 0 6px; font-size: 15px; }
+.m3-pop dl { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0; }
+.m3-pop dt { color: var(--muted); }
+.m3-pop dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.maplibregl-ctrl-attrib { background: rgba(5, 13, 26, .7) !important; color: var(--muted); }
+.maplibregl-ctrl-attrib a { color: var(--muted); }
+.maplibregl-ctrl-bottom-right { bottom: 96px; right: 4px; }
+
+.m3-gear { display: none; }
+
+@media (max-width: 760px) {
+  .m3-gear { position: fixed; top: 10px; right: 10px; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer; }
+  .m3-gear svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .m3-gear[aria-expanded="true"] { background: var(--accent); color: #04121f; }
+  .m3-panel:not(.is-open) { display: none; }
+  .m3-legend-note { display: none; }
+  .m3-top { top: 10px; left: 10px; max-width: calc(100vw - 74px); padding: 6px 12px 6px 10px; gap: 10px; }
+  .m3-brand { font-size: 16px; }
+  .m3-brand img { height: 22px; }
+  .m3-heading { padding-left: 10px; }
+  .m3-heading h1 { font-size: 13px; }
+  .m3-rail { top: auto; bottom: 106px; left: 10px; right: 10px; width: auto; display: flex; overflow-x: auto; gap: 4px; padding: 5px; scrollbar-width: none; }
+  .m3-rail::-webkit-scrollbar { display: none; }
+  .m3-layer { flex: none; width: auto; padding: 8px 12px; font-size: 14px; }
+  .m3-panel { top: 58px; right: 10px; width: 150px; padding: 10px 12px; gap: 8px; }
+  .m3-panel.is-folded > :not(.m3-check:first-child) { display: none; }
+  .m3-legend { left: 10px; bottom: 160px; width: min(250px, calc(100vw - 80px)); padding: 8px 12px 10px; font-size: 13px; }
+  .m3-legend-decks { gap: 2px; }
+  .m3-time { left: 10px; right: 10px; bottom: 10px; padding: 10px 14px 10px 10px; }
+  .m3-play { width: 42px; height: 42px; }
+  .m3-when { font-size: 14px; }
+  .maplibregl-ctrl-bottom-right { bottom: 210px; }
+}

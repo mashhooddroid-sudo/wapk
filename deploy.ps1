@@ -1,4 +1,4 @@
-# Publishes the WeatherPK website. The same files go to two Cloudflare accounts:
+﻿# Publishes the WeatherPK website. The same files go to two Cloudflare accounts:
 #
 #   mashhood2717    Worker "weatherpk"       weatherpk.com (this account owns the domain)
 #   mashhood.droid  Pages project "wapk"     wapk.pages.dev (the Android app loads its map from here)
@@ -26,6 +26,9 @@ $files = @(
 $dist = Join-Path $env:TEMP 'weatherpk-dist'
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory $dist | Out-Null
+# Pages still being tried out go only to the test address (-Preview), never to weatherpk.com.
+$previewOnly = @('3d.html', 'map3d.js', 'map3d.css')
+if ($Preview) { $files += $previewOnly }
 foreach ($file in $files) { Copy-Item (Join-Path $PSScriptRoot $file) $dist -ErrorAction Stop }
 # City pages (/weather/lahore …), the city list and the full sitemap are written from pipeline/cities.json.
 & node (Join-Path $PSScriptRoot 'pipeline\city-pages.mjs') $dist

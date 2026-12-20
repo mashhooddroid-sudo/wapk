@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- In testing: kept out of search results and not linked from the site until it is ready. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#050d20">
+  <title>3D weather map of Pakistan | WeatherPK</title>
+  <meta name="description" content="Pakistan's weather on a 3D map of its mountains: clouds at their real heights, wind, temperature, rain, snow and pressure, hour by hour for the week ahead.">
+  <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/map3d.css?v=20261220-1">
+</head>
+<body>
+  <div id="m3Map" class="m3-map" aria-label="3D weather map"></div>
+  <canvas id="m3Wind" class="m3-wind" aria-hidden="true"></canvas>
+
+  <header class="m3-top m3-glass">
+    <a class="m3-brand" href="/" aria-label="WeatherPK, home"><img src="/logo.png" alt="" width="43" height="32"><span>Weather<b>PK</b></span></a>
+    <div class="m3-heading"><h1>3D weather map</h1><span class="m3-beta">Beta</span></div>
+  </header>
+
+  <nav id="m3Layers" class="m3-rail m3-glass" aria-label="Weather layers"></nav>
+
+  <button id="m3Settings" class="m3-gear m3-glass" type="button" aria-expanded="false" aria-controls="m3Panel" aria-label="Map settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+  </button>
+
+  <section id="m3Panel" class="m3-panel m3-glass" aria-label="Map settings">
+    <label class="m3-check"><input id="m3Particles" type="checkbox" checked> Wind animation</label>
+    <fieldset class="m3-decks">
+      <legend>Clouds in 3D</legend>
+      <label class="m3-check"><input type="checkbox" data-deck="high" checked> High</label>
+      <label class="m3-check"><input type="checkbox" data-deck="mid" checked> Medium</label>
+      <label class="m3-check"><input type="checkbox" data-deck="low" checked> Low</label>
+    </fieldset>
+    <label class="m3-select">Mountain height
+      <select id="m3Exaggeration">
+        <option value="1">Real</option>
+        <option value="1.5" selected>× 1.5</option>
+        <option value="2">× 2</option>
+        <option value="3">× 3</option>
+      </select>
+    </label>
+    <button id="m3Reset" class="m3-button" type="button">Pakistan view</button>
+  </section>
+
+  <div id="m3Legend" class="m3-legend m3-glass" aria-live="polite"></div>
+
+  <section class="m3-time m3-glass" aria-label="Forecast time">
+    <button id="m3Play" class="m3-play" type="button" aria-label="Play the forecast">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <div class="m3-time-main">
+      <p id="m3When" class="m3-when">Loading the forecast…</p>
+      <div class="m3-slider-wrap">
+        <input id="m3Slider" class="m3-slider" type="range" min="0" max="0" step="1" value="0" aria-label="Forecast hour">
+        <div id="m3Days" class="m3-days" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
+
+  <p id="m3Status" class="m3-status" role="status"></p>
+
+  <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <script src="/map3d.js?v=20261220-1"></script>
+</body>
+</html>
