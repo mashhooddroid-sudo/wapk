@@ -77,7 +77,8 @@ async function readFeed(env) {
     body: new URLSearchParams({ username: env.STATIONS_USER, password: env.STATIONS_PASS })
   });
   const cookie = login.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
-  if (login.status !== 302 || /error=/.test(login.headers.get('location') || '') || !cookie) throw new Error(`sign-in failed (${login.status})`);
+  // A redirect means signed in (302 before the dashboard moved servers on 21 Dec 2026, 303 since).
+  if (![301, 302, 303, 307, 308].includes(login.status) ||/error=/.test(login.headers.get('location') || '') || !cookie) throw new Error(`sign-in failed (${login.status})`);
 
   const page = await fetch(`${base}/Realtime`, { headers: { ...agent, cookie } });
   const match = (await page.text()).match(/__WW_BOOT__\s*=\s*(\{.*?\})\s*;/s);
