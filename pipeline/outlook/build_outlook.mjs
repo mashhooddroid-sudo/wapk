@@ -170,9 +170,24 @@ function summarise(place, payload) {
   });
 }
 
-// The snowline each day: from every high place's wet hours, the height where the air would be 0.5 °C
-// (temperature there + lapse rate). The lower quarter of those estimates is the snowline; the lowest is shown
-// too. Days without precipitation on the high ground have none.
+// Snow usually reaches about 300 m below the 0 °C level.
+const SNOW_UNDER_FREEZING_M = 300;
+
+// The snow level for one wet hour at one place (metres above sea level).
+// Where it is above 0.5 °C the snow level is above the place: the freezing level less 300 m, or, without it,
+// the height where the air would be 0.5 °C (temperature + lapse rate). Where it is already snowing, the snow
+// reaches the place and at most 300 m lower: the cold air pooled in mountain valleys in winter says nothing
+// about the air below them, so counting the lapse rate downwards from a −15 °C valley gave snowlines near sea level.
+function snowLevel(elevation, temp, freezing) {
+  const fromFreezing = Number.isFinite(freezing) && freezing > 0 ? freezing - SNOW_UNDER_FREEZING_M : NaN;
+  if (temp >= SNOW_BELOW) {
+    return Math.max(elevation, Number.isFinite(fromFreezing) ? fromFreezing : elevation + (temp - SNOW_BELOW) / LAPSE_PER_M);
+  }
+  return Math.min(elevation, Math.max(Number.isFinite(fromFreezing) ? fromFreezing : elevation, elevation - SNOW_UNDER_FREEZING_M));
+}
+
+// The snowline each day: the snow level from every high place's wet hours. The lower quarter of those
+// estimates is the snowline; the lowest is shown too. Days without precipitation on the high ground have none.
 function snowlines(payloads) {
   const byDate = new Map();
   PLACES.forEach((place, index) => {
@@ -183,7 +198,7 @@ function snowlines(payloads) {
       const mm = payload.hourly.precipitation[i] || 0;
       const temp = payload.hourly.temperature_2m[i];
       if (mm < 0.2 || !Number.isFinite(temp)) return;
-      const level = elevation + (temp - SNOW_BELOW) / LAPSE_PER_M;
+      const level = snowLevel(elevation, temp, payload.hourly.freezing_level_height?.[i]);
       const date = time.slice(0, 10);
       if (!byDate.has(date)) byDate.set(date, []);
       byDate.get(date).push({ level, place: place.name });
