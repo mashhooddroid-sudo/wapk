@@ -24,6 +24,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import eccodes
 import numpy as np
@@ -234,17 +235,66 @@ def read_messages(path):
                 eccodes.codes_release(gid)
 
 
-def retrieve(client, run, steps, target, **request):
-    """Downloads with a few retries; the ECMWF portal limits concurrent connections."""
-    for attempt in range(4):
+# Where the GRIB files come from, in order. ECMWF's own server sends each file at about 2.4 MB/s (often less),
+# which made a build take 45-75 minutes; ECMWF's official mirror on Google Cloud has the same files within a few
+# minutes of ECMWF and sends them much faster, several parts at once. ECMWF itself stays as the fallback (one
+# connection at a time, as its portal limits concurrent connections).
+SOURCES = [name.strip() for name in os.environ.get("FORECAST_SOURCES", "google,ecmwf").split(",") if name.strip()]
+PARALLEL = {"google": 8, "aws": 8, "azure": 8}
+
+
+def clients(resol):
+    return [Client(source=source, model="ifs", resol=resol) for source in SOURCES]
+
+
+def latest(resol, **request):
+    """The newest run on the first source that answers."""
+    for number, client in enumerate(clients(resol)):
         try:
-            client.retrieve(date=run, type="fc", step=steps, target=target, **request)
-            return
-        except Exception as error:  # noqa: BLE001 - retried, then re-raised
-            if attempt == 3:
+            return client.latest(**request)
+        except Exception as error:  # noqa: BLE001 - the next source, then re-raised
+            if number == len(SOURCES) - 1:
                 raise
-            print(f"retrying after: {error}", file=sys.stderr)
-            time.sleep(20 * (attempt + 1))
+            print(f"{SOURCES[number]} could not list runs ({error}); trying the next source", file=sys.stderr, flush=True)
+
+
+def fetch(source, resol, run, steps, target, request):
+    """Downloads steps from one source, split into parts fetched at once where the source allows it."""
+    parts = min(PARALLEL.get(source, 1), len(steps))
+    if parts <= 1:
+        Client(source=source, model="ifs", resol=resol).retrieve(date=run, type="fc", step=steps, target=target, **request)
+        return
+    chunks = [steps[index::parts] for index in range(parts)]
+    paths = [f"{target}.part{index}" for index in range(parts)]
+    with ThreadPoolExecutor(max_workers=parts) as pool:
+        jobs = [pool.submit(Client(source=source, model="ifs", resol=resol).retrieve, date=run, type="fc", step=chunk, target=path, **request) for chunk, path in zip(chunks, paths)]
+        for job in jobs:
+            job.result()
+    # GRIB files are a run of independent messages, so the parts can simply be joined.
+    with open(target, "wb") as out:
+        for path in paths:
+            with open(path, "rb") as part:
+                shutil.copyfileobj(part, out)
+            os.remove(path)
+
+
+def retrieve(resol, run, steps, target, **request):
+    """Downloads with a few retries from the first source, then tries the next one."""
+    for number, source in enumerate(SOURCES):
+        last = number == len(SOURCES) - 1
+        for attempt in range(4 if last else 3):
+            try:
+                started = time.time()
+                fetch(source, resol, run, steps, target, request)
+                size = os.path.getsize(target) / 1e6
+                print(f"{os.path.basename(target)}: {size:.0f} MB from {source} in {time.time() - started:.0f} s", flush=True)
+                return
+            except Exception as error:  # noqa: BLE001 - retried, then the next source, then re-raised
+                if last and attempt == 3:
+                    raise
+                print(f"retrying after ({source}): {error}", file=sys.stderr, flush=True)
+                time.sleep(10 * (attempt + 1))
+        print(f"{source} failed; trying the next source", file=sys.stderr, flush=True)
 
 
 def regrid(values, source, target):
@@ -343,12 +393,10 @@ def set_output(name, value):
 
 
 def build(out, steps, published_url=None):
-    client = Client(source="ecmwf", model="ifs", resol="0p25")
-    fine_client = Client(source="ecmwf", model="ifs", resol=FINE_RESOL)
     # The newest run complete to FRESH_HOURS and the newest run complete to the end of the week, at both
     # resolutions (the 0.1° files come out a little after the 0.25° ones).
-    newest = min(c.latest(type="fc", step=FRESH_HOURS, param="2t") for c in (client, fine_client))
-    full = min(c.latest(type="fc", step=max(steps), param="2t") for c in (client, fine_client))
+    newest = min(latest(resol, type="fc", step=FRESH_HOURS, param="2t") for resol in ("0p25", FINE_RESOL))
+    full = min(latest(resol, type="fc", step=max(steps), param="2t") for resol in ("0p25", FINE_RESOL))
     newest = max(newest, full)
     fresh_end = max(steps) if newest == full else max(step for step in steps if step <= FRESH_HOURS)
     lag = round((newest - full).total_seconds() / 3600)
@@ -381,12 +429,12 @@ def build(out, steps, published_url=None):
             surface = os.path.join(work, f"{source}-surface.grib2")
             levels = os.path.join(work, f"{source}-levels.grib2")
             profile = os.path.join(work, f"{source}-profile.grib2")
-            retrieve(fine_client, run, run_steps, surface, param=SURFACE_PARAMS)
+            retrieve(FINE_RESOL, run, run_steps, surface, param=SURFACE_PARAMS)
             for name, _, step, values, fine_resolution in read_messages(surface):
                 fine[(name, source, step)] = values
             os.remove(surface)
-            retrieve(client, run, run_steps, levels, param=["u", "v", "t", "r"], levelist=LEVELS)
-            retrieve(client, run, run_steps, profile, param=["t", "gh"], levelist=FREEZING_LEVELS)
+            retrieve("0p25", run, run_steps, levels, param=["u", "v", "t", "r"], levelist=LEVELS)
+            retrieve("0p25", run, run_steps, profile, param=["t", "gh"], levelist=FREEZING_LEVELS)
             for path in (levels, profile):
                 for name, level, step, values, resolution in read_messages(path):
                     grids[(name, level, source, step)] = values
