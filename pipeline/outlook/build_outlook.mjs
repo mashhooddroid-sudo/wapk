@@ -127,6 +127,114 @@ async function fetchForecasts() {
   });
 }
 
+// ── WeatherPK's own temperatures, corrected to the real terrain ─────────────
+// The map's rule (forecast.js elevationLapse): the 2 m temperature from WeatherPK's own ECMWF data, corrected
+// from the model's ground height to the place's real height by 6.5 °C per 1,000 m (dew point 2 °C per 1,000 m).
+// The data is 3-hourly, so the hourly shape in between comes from the hourly feed: at each step the difference
+// between the two is taken, and that difference, interpolated in time, is added to every hour. Everything after
+// (snow or rain, min/max, the snowline) then uses these temperatures. Without the data the feed's numbers stay.
+const OWN_FORECAST_URL = "https://wapk-forecast.pages.dev/";
+const OWN_FIELDS = [["temperature_2m", "temp", 6.5], ["dew_point_2m", "dew", 2]];
+
+// The forecast just built (forecast-out), or the published one when this runs on its own.
+async function ownForecast(dir) {
+  const local = path.join(dir, "latest.json");
+  if (fs.existsSync(local)) {
+    return { meta: JSON.parse(fs.readFileSync(local, "utf8")), read: async (file) => fs.readFileSync(path.join(dir, file)) };
+  }
+  const meta = await getJson(`${OWN_FORECAST_URL}latest.json`);
+  return {
+    meta,
+    read: async (file) => {
+      const response = await fetch(OWN_FORECAST_URL + file, { signal: AbortSignal.timeout(60_000) });
+      if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`);
+      return new Uint8Array(await response.arrayBuffer());
+    },
+  };
+}
+
+// One field's value at a place, bilinear between the four grid points (NaN where any is missing).
+function sampleField(meta, field, bytes, lat, lon) {
+  const spec = meta.fields[field];
+  const grid = (spec.grid && meta.grids?.[spec.grid]) || meta.grid;
+  const x = (lon - grid.west) / grid.step;
+  const y = (grid.north - lat) / grid.step;
+  const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+  if (x0 < 0 || y0 < 0 || x0 + 1 >= grid.nx || y0 + 1 >= grid.ny) return NaN;
+  const value = (col, row) => {
+    const code = bytes[row * grid.nx + col];
+    return code === meta.missing ? NaN : spec.encoding === "sqrt" ? (code * spec.scale) ** 2 : spec.offset + code * spec.scale;
+  };
+  return value(x0, y0) * (1 - fx) * (1 - fy) + value(x0 + 1, y0) * fx * (1 - fy) + value(x0, y0 + 1) * (1 - fx) * fy + value(x0 + 1, y0 + 1) * fx * fy;
+}
+
+// Linear in time between the [time, value] points, the nearest one outside them.
+function interpolate(points, time) {
+  if (time <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i += 1) {
+    if (time <= points[i][0]) {
+      const [t0, v0] = points[i - 1], [t1, v1] = points[i];
+      return v0 + ((v1 - v0) * (time - t0)) / (t1 - t0);
+    }
+  }
+  return points[points.length - 1][1];
+}
+
+async function applyOwnTemperatures(payloads, dir) {
+  let own;
+  try {
+    own = await ownForecast(dir);
+    if (!own.meta.fields?.orog || !own.meta.fields?.temp) throw new Error("no temperature or terrain height in it");
+  } catch (error) {
+    console.error(`WeatherPK forecast data unavailable, keeping the feed's temperatures: ${error instanceof Error ? error.message : error}`);
+    return;
+  }
+  const { meta, read } = own;
+  const file = (field, step) => meta.path.replace("{field}", field).replace("{step}", String(meta.fields[field].static ? 0 : step));
+  const orogBytes = await read(file("orog", 0));
+  const modelGround = PLACES.map((place) => sampleField(meta, "orog", orogBytes, place.lat, place.lon));
+  let changed = 0;
+  for (const [hourlyName, field, lapse] of OWN_FIELDS) {
+    if (!meta.fields[field]) continue;
+    const ownValues = PLACES.map(() => []);
+    for (let step = 0; step < meta.times.length; step += 1) {
+      const bytes = await read(file(field, step));
+      PLACES.forEach((place, k) => {
+        const value = sampleField(meta, field, bytes, place.lat, place.lon);
+        const ground = payloads[k].elevation;
+        if (Number.isFinite(value) && Number.isFinite(modelGround[k]) && Number.isFinite(ground)) {
+          ownValues[k].push([meta.times[step] * 1000, value + (lapse * (modelGround[k] - ground)) / 1000]);
+        }
+      });
+    }
+    payloads.forEach((payload, k) => {
+      const values = payload.hourly[hourlyName];
+      if (!values || !ownValues[k].length) return;
+      const offset = (payload.utc_offset_seconds || 0) * 1000;
+      const times = payload.hourly.time.map((time) => Date.parse(`${time}:00Z`) - offset);
+      const position = new Map(times.map((time, i) => [time, i]));
+      const differences = ownValues[k]
+        .filter(([time]) => position.has(time) && Number.isFinite(values[position.get(time)]))
+        .map(([time, value]) => [time, value - values[position.get(time)]]);
+      if (!differences.length) return;
+      payload.hourly[hourlyName] = values.map((value, i) => (Number.isFinite(value) ? round(value + interpolate(differences, times[i]), 1) : value));
+      changed += 1;
+    });
+  }
+  // Dew point never above the temperature; the day's min and max from the corrected hours.
+  payloads.forEach((payload) => {
+    const { hourly, daily } = payload;
+    if (hourly.dew_point_2m) hourly.dew_point_2m = hourly.dew_point_2m.map((dew, i) => (Number.isFinite(dew) && Number.isFinite(hourly.temperature_2m[i]) ? Math.min(dew, hourly.temperature_2m[i]) : dew));
+    daily.time.forEach((date, d) => {
+      const temps = hourly.time.map((time, i) => (time.startsWith(date) ? hourly.temperature_2m[i] : NaN)).filter(Number.isFinite);
+      if (!temps.length) return;
+      daily.temperature_2m_max[d] = Math.max(...temps);
+      daily.temperature_2m_min[d] = Math.min(...temps);
+    });
+  });
+  console.log(`Temperatures from WeatherPK's forecast (run ${meta.run}), corrected to the real terrain: ${changed} series.`);
+}
+
 const round = (value, digits = 0) => (Number.isFinite(value) ? Number(value.toFixed(digits)) : null);
 const PARTS = [["night", 0, 6], ["morning", 6, 12], ["afternoon", 12, 18], ["evening", 18, 24]];
 
@@ -372,6 +480,7 @@ async function writeOutlookWorkersAi(data) {
 
 // ── Main ────────────────────────────────────────────────────────────────────
 const payloads = await fetchForecasts();
+await applyOwnTemperatures(payloads, outDir);
 const places = PLACES.map((place, index) => ({ ...place, elevation: round(payloads[index].elevation), days: summarise(place, payloads[index]) }));
 const snowline = snowlines(payloads);
 const result = {
