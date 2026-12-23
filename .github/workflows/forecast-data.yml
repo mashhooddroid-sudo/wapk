@@ -39,8 +39,9 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    # The 0.1° surface download (about 2 GB) takes longer than the old 0.25° build.
-    timeout-minutes: 75
+    # About 2.7 GB of GRIB files, from ECMWF's Google Cloud mirror (ECMWF's own server as the fallback, which can
+    # take over an hour). Public repository: Actions minutes are free, so the limit is only a safety net.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
 
