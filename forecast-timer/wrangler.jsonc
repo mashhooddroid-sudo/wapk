@@ -1,0 +1,10 @@
+{
+  // Starts the forecast build when a new ECMWF run is out (see worker.js). Account: Mashhood.droid@gmail.com
+  // (the one with wapk-forecast). Deploy: npx wrangler@4 deploy -c forecast-timer/wrangler.jsonc --profile weatherpk-app
+  "name": "wapk-forecast-timer",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "account_id": "e35f62e834050b6f12e9103657ebcb53",
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true }
+}
