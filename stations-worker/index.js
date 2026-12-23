@@ -188,7 +188,10 @@ function markRecentRain(stations, previous) {
     const old = before.get(station.id);
     if (station.rainSuspect) continue; // Its rain is not trusted, including any it "had" a moment ago.
     const tooDry = station.humidity !== null && station.humidity < 60;
-    const rising = !tooDry && old && station.rainToday !== null && old.rainToday !== null && station.rainToday > old.rainToday && station.at > old.at;
+    // Only against a reading from the last 30 minutes: after a gap (the feed was down 21–23 Dec 2026) a total
+    // that rose over hours or days, often just dew or fog in the gauge, is not rain falling now.
+    const recent = old && station.at - old.at <= 30 * 60000;
+    const rising = !tooDry && recent && station.rainToday !== null && old.rainToday !== null && station.rainToday > old.rainToday && station.at > old.at;
     if (station.rainRate > 0 || rising) station.lastRainAt = Math.min(now, station.at);
     else if (old?.lastRainAt) station.lastRainAt = old.lastRainAt;
   }
