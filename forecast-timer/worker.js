@@ -41,10 +41,14 @@ async function newestRun(now) {
   return null;
 }
 
+// The token as entered, without the invisible byte-order mark Windows PowerShell put in front of it when it was
+// piped to wrangler (GitHub then answered 401 to every request, so the timer never started a build).
+const token = (env) => String(env.GITHUB_TOKEN || '').replace(/^\uFEFF/, '').trim();
+
 async function github(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${REPO}${path}`, {
     ...init,
-    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wapk-forecast-timer', 'X-GitHub-Api-Version': '2022-11-28', ...init.headers },
+    headers: { Authorization: `Bearer ${token(env)}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wapk-forecast-timer', 'X-GitHub-Api-Version': '2022-11-28', ...init.headers },
   });
 }
 
