@@ -14,6 +14,8 @@ if (-not $check) {
   exit 1
 }
 $config = Join-Path $PSScriptRoot 'wrangler.jsonc'
+# Plain UTF-8 without a byte-order mark: Windows PowerShell otherwise puts an invisible character in front of the token.
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
 $token | npx --yes wrangler@4 secret put GITHUB_TOKEN -c $config --profile weatherpk-app
 $saved = $LASTEXITCODE -eq 0
 Remove-Variable token
